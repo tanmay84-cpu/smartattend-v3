@@ -1,27 +1,31 @@
 
 /* =========================================================
-   SMART ATTENDANCE SYSTEM V4.0
+   SMART ATTENDANCE SYSTEM V5.0
+   PROFESSIONAL NO LOGIN EDITION
    Hutatma Rajguru Mahavidyalaya
-   HTML + CSS + JavaScript
    ========================================================= */
 
 (() => {
   "use strict";
 
-  /* -------------------- HELPERS -------------------- */
-
   const $ = id => document.getElementById(id);
 
-  const today = () => new Date().toISOString().slice(0, 10);
+  const today = () => {
+    const d = new Date();
+    return [
+      d.getFullYear(),
+      String(d.getMonth() + 1).padStart(2, "0"),
+      String(d.getDate()).padStart(2, "0")
+    ].join("-");
+  };
 
   const monthNow = () => today().slice(0, 7);
 
   const STORAGE = {
-    users: "smartAttendanceUsers",
     students: "smartAttendanceStudents",
     records: "smartAttendanceRecords",
     theme: "smartAttendanceTheme",
-    active: "smartAttendanceActiveUser"
+    settings: "smartAttendanceSettings"
   };
 
   const load = (key, fallback) => {
@@ -37,13 +41,20 @@
     localStorage.setItem(key, JSON.stringify(value));
   };
 
-  let users = load(STORAGE.users, []);
   let students = load(STORAGE.students, []);
   let records = load(STORAGE.records, {});
-  let currentUser = null;
+  let settings = load(STORAGE.settings, {
+    college: "Hutatma Rajguru Mahavidyalaya",
+    standard: "11th Standard",
+    stream: "Science",
+    division: "C"
+  });
+
   let chart = null;
   let attendanceDraft = {};
   let selectedCalendarDate = today();
+
+  /* ---------------- HELPERS ---------------- */
 
   const escapeHTML = value =>
     String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -54,7 +65,7 @@
       "'": "&#39;"
     })[char]);
 
-  const toast = message => {
+  function toast(message) {
     const element = $("toast");
     if (!element) return;
 
@@ -62,273 +73,69 @@
     element.classList.add("show");
 
     clearTimeout(toast.timer);
+
     toast.timer = setTimeout(() => {
       element.classList.remove("show");
     }, 3000);
-  };
+  }
 
-  const dateLabel = date => {
+  function dateLabel(date) {
     if (!date) return "";
-    return new Date(date + "T00:00:00").toLocaleDateString(
-      "en-IN",
-      { day: "numeric", month: "short", year: "numeric" }
-    );
-  };
 
-  const persistData = () => {
+    return new Date(date + "T00:00:00")
+      .toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+      });
+  }
+
+  function persistData() {
     save(STORAGE.students, students);
     save(STORAGE.records, records);
-  };
-
-  const isAdmin = () => currentUser?.role === "admin";
-  const isTeacher = () => currentUser?.role === "teacher";
-  const canManage = () => isAdmin() || isTeacher();
-
-  /* -------------------- PASSWORD HASH -------------------- */
-
-  async function hashPassword(password) {
-    // This is only a basic browser-side demo.
-    // It is NOT a replacement for secure server authentication.
-    if (!crypto?.subtle) {
-      throw new Error("Secure browser hashing is unavailable. Use HTTPS.");
-    }
-
-    const data = new TextEncoder().encode(password);
-    const hash = await crypto.subtle.digest("SHA-256", data);
-
-    return Array.from(new Uint8Array(hash))
-      .map(byte => byte.toString(16).padStart(2, "0"))
-      .join("");
   }
 
-  /* -------------------- AUTHENTICATION -------------------- */
+  function downloadFile(content, filename, type) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
 
-  function showAuth() {
-    $("authScreen")?.classList.remove("hidden");
-    $("appShell")?.classList.add("hidden");
+    link.href = url;
+    link.download = filename;
+    link.click();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+
+  /* ---------------- APPLICATION START ---------------- */
 
   function showApp() {
     $("authScreen")?.classList.add("hidden");
     $("appShell")?.classList.remove("hidden");
   }
 
-  function authTab(mode) {
-    const login = mode === "login";
+  function startApplication() {
+    showApp();
 
-    $("loginForm")?.classList.toggle("hidden", !login);
-    $("signupForm")?.classList.toggle("hidden", login);
+    if ($("attendanceDate")) {
+      $("attendanceDate").value = today();
+    }
 
-    $("loginTab")?.classList.toggle("active", login);
-    $("signupTab")?.classList.toggle("active", !login);
+    if ($("calendarMonth")) {
+      $("calendarMonth").value = monthNow();
+    }
 
-    $("authTitle").textContent = login
-      ? "Welcome Back!"
-      : "Create Your Account";
+    renderDashboard();
+    renderStudents();
+    renderAttendance();
+    renderCalendar();
+    renderReportStudentOptions();
+    renderReports();
 
-    $("authSubtitle").textContent = login
-      ? "Login to access your attendance dashboard."
-      : "Register to start using Smart Attendance.";
+    showView("dashboard");
   }
 
-  $("loginTab")?.addEventListener("click", () => authTab("login"));
-  $("signupTab")?.addEventListener("click", () => authTab("signup"));
-
-  $("signupForm")?.addEventListener("submit", async event => {
-    event.preventDefault();
-
-    const name = $("signupName").value.trim();
-    const username = $("signupUsername").value.trim().toLowerCase();
-    const password = $("signupPassword").value;
-    const confirm = $("signupConfirmPassword").value;
-    const requestedRole = $("signupRole").value;
-
-    const message = $("signupMessage");
-    message.textContent = "";
-
-    if (name.length < 2) {
-      message.textContent = "Please enter your full name.";
-      return;
-    }
-
-    if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) {
-      message.textContent =
-        "Username must be 3–30 characters and use letters, numbers, dots, _ or -.";
-      return;
-    }
-
-    if (password.length < 6) {
-      message.textContent = "Password must contain at least 6 characters.";
-      return;
-    }
-
-    if (password !== confirm) {
-      message.textContent = "Passwords do not match.";
-      return;
-    }
-
-    if (users.some(user => user.username === username)) {
-      message.textContent = "This username is already registered.";
-      return;
-    }
-
-    try {
-      const role = users.length === 0
-        ? "admin"
-        : requestedRole;
-
-      const user = {
-        id: crypto.randomUUID(),
-        name,
-        username,
-        passwordHash: await hashPassword(password),
-        role,
-        createdAt: new Date().toISOString()
-      };
-
-      users.push(user);
-      save(STORAGE.users, users);
-
-      $("signupForm").reset();
-
-      $("loginUsername").value = username;
-      $("loginMessage").textContent =
-        role === "admin"
-          ? "First account created as Admin. Please log in."
-          : "Account created successfully. Please log in.";
-
-      authTab("login");
-      toast("Account created successfully!");
-
-    } catch (error) {
-      message.textContent = error.message || "Unable to create account.";
-    }
-  });
-
-  $("loginForm")?.addEventListener("submit", async event => {
-    event.preventDefault();
-
-    const username = $("loginUsername").value.trim().toLowerCase();
-    const password = $("loginPassword").value;
-    const message = $("loginMessage");
-
-    message.textContent = "";
-
-    try {
-      const passwordHash = await hashPassword(password);
-
-      const user = users.find(item =>
-        item.username === username &&
-        item.passwordHash === passwordHash
-      );
-
-      if (!user) {
-        message.textContent = "Incorrect username or password.";
-        return;
-      }
-
-      currentUser = user;
-
-      const session = JSON.stringify({ id: user.id });
-
-      if ($("rememberLogin").checked) {
-        localStorage.setItem(STORAGE.active, session);
-        sessionStorage.removeItem(STORAGE.active);
-      } else {
-        sessionStorage.setItem(STORAGE.active, session);
-        localStorage.removeItem(STORAGE.active);
-      }
-
-      startApplication();
-
-    } catch (error) {
-      message.textContent = error.message || "Login failed.";
-    }
-  });
-
-  function logout() {
-    currentUser = null;
-
-    localStorage.removeItem(STORAGE.active);
-    sessionStorage.removeItem(STORAGE.active);
-
-    $("loginForm")?.reset();
-    $("signupForm")?.reset();
-
-    showAuth();
-    authTab("login");
-
-    toast("You have logged out.");
-  }
-
-  $("logoutBtn")?.addEventListener("click", logout);
-  $("profileLogoutBtn")?.addEventListener("click", logout);
-
-  function restoreSession() {
-    const saved =
-      sessionStorage.getItem(STORAGE.active) ||
-      localStorage.getItem(STORAGE.active);
-
-    if (!saved) return false;
-
-    try {
-      const session = JSON.parse(saved);
-      currentUser = users.find(user => user.id === session.id) || null;
-      return !!currentUser;
-    } catch {
-      return false;
-    }
-  }
-
-  /* -------------------- USER PROFILE -------------------- */
-
-  function updateProfile() {
-    if (!currentUser) return;
-
-    const name = currentUser.name;
-    const role = currentUser.role;
-
-    $("headerUserName").textContent = name;
-    $("headerUserRole").textContent = role.toUpperCase();
-    $("headerAvatar").textContent = name.charAt(0).toUpperCase();
-
-    $("welcomeUserName").textContent = name;
-
-    $("profileAvatar").textContent = name.charAt(0).toUpperCase();
-    $("profileName").textContent = name;
-    $("profileUsername").textContent = "@" + currentUser.username;
-
-    $("profileFullName").textContent = name;
-    $("profileUsernameValue").textContent = currentUser.username;
-    $("profileRole").textContent = role.toUpperCase();
-    $("profileRoleValue").textContent = role.toUpperCase();
-  }
-
-  /* -------------------- ROLE PERMISSIONS -------------------- */
-
-  function applyPermissions() {
-    document.querySelectorAll("[data-role]").forEach(element => {
-      const allowed = element.dataset.role.split(",").map(x => x.trim());
-      element.classList.toggle("hidden", !allowed.includes(currentUser.role));
-    });
-
-    document.querySelectorAll("[data-go]").forEach(element => {
-      const target = element.dataset.go;
-
-      if (!canManage() &&
-          ["students", "attendance", "backup"].includes(target)) {
-        element.classList.add("hidden");
-      } else {
-        element.classList.remove("hidden");
-      }
-    });
-
-    if (!canManage()) {
-      showView("dashboard");
-    }
-  }
-
-  /* -------------------- NAVIGATION -------------------- */
+  /* ---------------- NAVIGATION ---------------- */
 
   const viewNames = {
     dashboard: "Dashboard",
@@ -337,17 +144,11 @@
     calendar: "Attendance Calendar",
     reports: "Reports & Analytics",
     backup: "Backup & Settings",
-    profile: "My Profile"
+    profile: "Settings"
   };
 
   function showView(name) {
     if (!viewNames[name]) return;
-
-    if (!canManage() &&
-        ["students", "attendance", "backup"].includes(name)) {
-      toast("You do not have permission to open this section.");
-      return;
-    }
 
     document.querySelectorAll(".view").forEach(view => {
       view.classList.remove("active");
@@ -362,14 +163,15 @@
       );
     });
 
-    $("pageTitle").textContent = viewNames[name];
+    if ($("pageTitle")) {
+      $("pageTitle").textContent = viewNames[name];
+    }
 
     if (name === "dashboard") renderDashboard();
     if (name === "students") renderStudents();
     if (name === "attendance") renderAttendance();
     if (name === "calendar") renderCalendar();
     if (name === "reports") renderReports();
-    if (name === "profile") updateProfile();
 
     $("sidebar")?.classList.remove("open");
   }
@@ -386,44 +188,40 @@
     });
   });
 
-  $("userProfileBtn")?.addEventListener("click", () => {
-    showView("profile");
-  });
-
   $("menuBtn")?.addEventListener("click", () => {
     $("sidebar")?.classList.toggle("open");
   });
 
-  /* -------------------- STUDENT MANAGEMENT -------------------- */
+  /* ---------------- STUDENT MANAGEMENT ---------------- */
 
   function renderStudents() {
-    const query = $("studentSearch").value.toLowerCase();
+    const query = ($("studentSearch")?.value || "").toLowerCase();
 
     const filtered = students.filter(student =>
       String(student.roll).includes(query) ||
       student.name.toLowerCase().includes(query)
     );
 
-    $("studentCount").textContent = students.length;
+    if ($("studentCount")) {
+      $("studentCount").textContent = students.length;
+    }
 
-    $("studentsRows").innerHTML = filtered.length
-      ? filtered.map(student => `
-        <tr>
-          <td>${escapeHTML(student.roll)}</td>
-          <td>${escapeHTML(student.name)}</td>
-          <td>${escapeHTML(student.parent || "-")}</td>
-          <td>${escapeHTML(student.contact || "-")}</td>
-          <td>
-            <button class="action-btn" data-edit="${student.id}">
-              Edit
-            </button>
-            <button class="action-btn danger" data-delete="${student.id}">
-              Delete
-            </button>
-          </td>
-        </tr>
-      `).join("")
-      : `<tr><td colspan="5" class="empty">No students found.</td></tr>`;
+    if ($("studentsRows")) {
+      $("studentsRows").innerHTML = filtered.length
+        ? filtered.map(student => `
+          <tr>
+            <td>${escapeHTML(student.roll)}</td>
+            <td>${escapeHTML(student.name)}</td>
+            <td>${escapeHTML(student.parent || "-")}</td>
+            <td>${escapeHTML(student.contact || "-")}</td>
+            <td>
+              <button class="action-btn" data-edit="${escapeHTML(student.id)}">Edit</button>
+              <button class="action-btn danger" data-delete="${escapeHTML(student.id)}">Delete</button>
+            </td>
+          </tr>
+        `).join("")
+        : `<tr><td colspan="5" class="empty">No students found.</td></tr>`;
+    }
 
     renderReportStudentOptions();
   }
@@ -431,11 +229,12 @@
   $("studentSearch")?.addEventListener("input", renderStudents);
 
   function openStudentForm(student = null) {
-    $("studentFormPanel").classList.remove("hidden");
+    $("studentFormPanel")?.classList.remove("hidden");
 
-    $("studentFormTitle").textContent = student
-      ? "Edit Student"
-      : "Add New Student";
+    if ($("studentFormTitle")) {
+      $("studentFormTitle").textContent =
+        student ? "Edit Student" : "Add New Student";
+    }
 
     $("editStudentId").value = student?.id || "";
     $("rollInput").value = student?.roll || "";
@@ -445,22 +244,17 @@
   }
 
   function closeStudentForm() {
-    $("studentForm").reset();
+    $("studentForm")?.reset();
     $("editStudentId").value = "";
-    $("studentFormPanel").classList.add("hidden");
+    $("studentFormPanel")?.classList.add("hidden");
   }
 
-  $("showStudentForm")?.addEventListener("click", () => {
-    openStudentForm();
-  });
-
+  $("showStudentForm")?.addEventListener("click", () => openStudentForm());
   $("closeStudentForm")?.addEventListener("click", closeStudentForm);
   $("cancelStudent")?.addEventListener("click", closeStudentForm);
 
   $("studentForm")?.addEventListener("submit", event => {
     event.preventDefault();
-
-    if (!canManage()) return;
 
     const id = $("editStudentId").value;
     const roll = Number($("rollInput").value);
@@ -471,16 +265,14 @@
       return;
     }
 
-    const duplicate = students.find(student =>
-      Number(student.roll) === roll && student.id !== id
-    );
-
-    if (duplicate) {
+    if (students.some(s =>
+      Number(s.roll) === roll && s.id !== id
+    )) {
       toast("This roll number already exists.");
       return;
     }
 
-    const studentData = {
+    const student = {
       id: id || crypto.randomUUID(),
       roll,
       name,
@@ -489,16 +281,15 @@
     };
 
     if (id) {
-      students = students.map(student =>
-        student.id === id ? studentData : student
-      );
-      toast("Student updated successfully.");
+      students = students.map(s => s.id === id ? student : s);
+      toast("Student updated.");
     } else {
-      students.push(studentData);
-      toast("Student added successfully.");
+      students.push(student);
+      toast("Student added.");
     }
 
     students.sort((a, b) => a.roll - b.roll);
+
     persistData();
     closeStudentForm();
     renderStudents();
@@ -510,19 +301,19 @@
     const deleteId = event.target.dataset.delete;
 
     if (editId) {
-      const student = students.find(item => item.id === editId);
+      const student = students.find(s => s.id === editId);
       if (student) openStudentForm(student);
     }
 
     if (deleteId) {
-      const student = students.find(item => item.id === deleteId);
+      const student = students.find(s => s.id === deleteId);
       if (!student) return;
 
-      if (!confirm(`Delete ${student.name}? Their saved attendance entries will also be removed.`)) {
+      if (!confirm(`Delete ${student.name} and their attendance records?`)) {
         return;
       }
 
-      students = students.filter(item => item.id !== deleteId);
+      students = students.filter(s => s.id !== deleteId);
 
       Object.keys(records).forEach(date => {
         delete records[date][deleteId];
@@ -531,11 +322,13 @@
       persistData();
       renderStudents();
       renderDashboard();
+      renderCalendar();
+
       toast("Student deleted.");
     }
   });
 
-  /* -------------------- ATTENDANCE -------------------- */
+  /* ---------------- ATTENDANCE ---------------- */
 
   function getDay(date) {
     return records[date] || {};
@@ -543,7 +336,7 @@
 
   function countDay(date) {
     const day = getDay(date);
-    const values = students.map(student => day[student.id] || "unmarked");
+    const values = students.map(s => day[s.id] || "unmarked");
 
     return {
       present: values.filter(x => x === "present").length,
@@ -554,8 +347,11 @@
   }
 
   function renderAttendance() {
-    const date = $("attendanceDate").value || today();
-    $("attendanceDate").value = date;
+    const date = $("attendanceDate")?.value || today();
+
+    if ($("attendanceDate")) {
+      $("attendanceDate").value = date;
+    }
 
     const saved = getDay(date);
     attendanceDraft = {};
@@ -569,16 +365,16 @@
   }
 
   function renderAttendanceRows() {
-    const rows = $("attendanceRows");
+    if (!$("attendanceRows")) return;
 
     if (!students.length) {
-      rows.innerHTML =
-        `<tr><td colspan="5" class="empty">Add students before taking attendance.</td></tr>`;
+      $("attendanceRows").innerHTML =
+        `<tr><td colspan="5" class="empty">Add students first.</td></tr>`;
       updateAttendanceSummary();
       return;
     }
 
-    rows.innerHTML = students.map(student => {
+    $("attendanceRows").innerHTML = students.map(student => {
       const status = attendanceDraft[student.id] || "unmarked";
 
       return `
@@ -586,9 +382,7 @@
           <td>${escapeHTML(student.roll)}</td>
           <td>${escapeHTML(student.name)}</td>
           <td colspan="3">
-            <select class="status-select"
-              data-status="${student.id}"
-              aria-label="Attendance for ${escapeHTML(student.name)}">
+            <select class="status-select" data-status="${escapeHTML(student.id)}">
               <option value="unmarked" ${status === "unmarked" ? "selected" : ""}>Not Marked</option>
               <option value="present" ${status === "present" ? "selected" : ""}>Present</option>
               <option value="absent" ${status === "absent" ? "selected" : ""}>Absent</option>
@@ -605,17 +399,25 @@
   function updateAttendanceSummary() {
     const values = Object.values(attendanceDraft);
 
-    $("markPresent").textContent =
-      values.filter(x => x === "present").length;
+    if ($("markPresent")) {
+      $("markPresent").textContent =
+        values.filter(x => x === "present").length;
+    }
 
-    $("markAbsent").textContent =
-      values.filter(x => x === "absent").length;
+    if ($("markAbsent")) {
+      $("markAbsent").textContent =
+        values.filter(x => x === "absent").length;
+    }
 
-    $("markLeave").textContent =
-      values.filter(x => x === "leave").length;
+    if ($("markLeave")) {
+      $("markLeave").textContent =
+        values.filter(x => x === "leave").length;
+    }
 
-    $("markUnmarked").textContent =
-      values.filter(x => x === "unmarked").length;
+    if ($("markUnmarked")) {
+      $("markUnmarked").textContent =
+        values.filter(x => x === "unmarked").length;
+    }
   }
 
   $("attendanceRows")?.addEventListener("change", event => {
@@ -627,26 +429,18 @@
   });
 
   function setAllAttendance(status) {
-    students.forEach(student => {
-      attendanceDraft[student.id] = status;
+    students.forEach(s => {
+      attendanceDraft[s.id] = status;
     });
 
     renderAttendanceRows();
   }
 
-  $("allPresent")?.addEventListener("click", () => {
-    setAllAttendance("present");
-  });
-
-  $("allAbsent")?.addEventListener("click", () => {
-    setAllAttendance("absent");
-  });
-
+  $("allPresent")?.addEventListener("click", () => setAllAttendance("present"));
+  $("allAbsent")?.addEventListener("click", () => setAllAttendance("absent"));
   $("attendanceDate")?.addEventListener("change", renderAttendance);
 
   $("saveAttendance")?.addEventListener("click", () => {
-    if (!canManage()) return;
-
     const date = $("attendanceDate").value;
 
     if (!date || date > today()) {
@@ -659,38 +453,50 @@
       return;
     }
 
+    if (Object.values(attendanceDraft).includes("unmarked")) {
+      if (!confirm("Some students are unmarked. Save anyway?")) return;
+    }
+
     records[date] = { ...attendanceDraft };
+
     persistData();
 
-    $("saveMessage").textContent =
-      "Attendance saved successfully for " + dateLabel(date);
+    if ($("saveMessage")) {
+      $("saveMessage").textContent =
+        "Attendance saved for " + dateLabel(date);
+    }
 
-    toast("Attendance saved successfully.");
-
+    toast("Attendance saved.");
     renderDashboard();
     renderCalendar();
   });
 
-  /* -------------------- DASHBOARD -------------------- */
+  /* ---------------- DASHBOARD ---------------- */
 
   function renderDashboard() {
-    const date = today();
-    const counts = countDay(date);
+    const counts = countDay(today());
     const marked = counts.present + counts.absent + counts.leave;
     const rate = marked
       ? Math.round(counts.present / marked * 100)
       : 0;
 
-    $("todayLabel").textContent = dateLabel(date);
-    $("chartDate").textContent = dateLabel(date);
+    const values = {
+      todayLabel: dateLabel(today()),
+      chartDate: dateLabel(today()),
+      totalStudents: students.length,
+      presentToday: counts.present,
+      absentToday: counts.absent,
+      rateToday: rate + "%",
+      presentSub: counts.leave + " on leave"
+    };
 
-    $("totalStudents").textContent = students.length;
-    $("presentToday").textContent = counts.present;
-    $("absentToday").textContent = counts.absent;
-    $("rateToday").textContent = rate + "%";
-    $("presentSub").textContent = counts.leave + " on leave";
+    Object.entries(values).forEach(([id, value]) => {
+      if ($(id)) $(id).textContent = value;
+    });
 
-    $("chartEmpty").style.display = marked ? "none" : "grid";
+    if ($("chartEmpty")) {
+      $("chartEmpty").style.display = marked ? "none" : "grid";
+    }
 
     renderChart(counts);
     renderRecentRows();
@@ -698,6 +504,7 @@
 
   function renderChart(counts) {
     const canvas = $("overviewChart");
+
     if (!canvas || !window.Chart) return;
 
     if (chart) chart.destroy();
@@ -713,7 +520,9 @@
             counts.leave,
             counts.unmarked
           ],
-          backgroundColor: ["#16a34a", "#ef4444", "#f59e0b", "#94a3b8"],
+          backgroundColor: [
+            "#16a34a", "#ef4444", "#f59e0b", "#94a3b8"
+          ],
           borderWidth: 0
         }]
       },
@@ -728,11 +537,14 @@
   }
 
   function renderRecentRows() {
+    if (!$("recentRows")) return;
+
     const dates = Object.keys(records).sort().reverse().slice(0, 7);
 
     $("recentRows").innerHTML = dates.length
       ? dates.map(date => {
         const c = countDay(date);
+
         return `
           <tr>
             <td>${dateLabel(date)}</td>
@@ -746,13 +558,17 @@
       : `<tr><td colspan="5" class="empty">No attendance saved yet.</td></tr>`;
   }
 
-  /* -------------------- CALENDAR -------------------- */
+  /* ---------------- CALENDAR ---------------- */
 
-  $("calendarMonth").value = monthNow();
+  if ($("calendarMonth")) {
+    $("calendarMonth").value = monthNow();
+  }
 
   $("calendarMonth")?.addEventListener("change", renderCalendar);
 
   function renderCalendar() {
+    if (!$("calendarGrid")) return;
+
     const month = $("calendarMonth").value || monthNow();
     const [year, monthNumber] = month.split("-").map(Number);
 
@@ -798,10 +614,9 @@
   });
 
   function showCalendarDetail(date) {
-    const day = getDay(date);
-    const hasRecord = Object.keys(day).length > 0;
+    if (!$("calendarDetail")) return;
 
-    if (!hasRecord) {
+    if (!Object.keys(getDay(date)).length) {
       $("calendarDetail").textContent =
         `${dateLabel(date)}: No attendance record saved.`;
       return;
@@ -813,7 +628,7 @@
       `${dateLabel(date)} — Present: ${c.present}, Absent: ${c.absent}, Leave: ${c.leave}, Unmarked: ${c.unmarked}`;
   }
 
-  /* -------------------- REPORTS -------------------- */
+  /* ---------------- REPORTS ---------------- */
 
   function renderReportStudentOptions() {
     const select = $("reportStudent");
@@ -823,8 +638,8 @@
 
     select.innerHTML =
       `<option value="all">All Students</option>` +
-      students.map(student =>
-        `<option value="${student.id}">${escapeHTML(student.roll)} - ${escapeHTML(student.name)}</option>`
+      students.map(s =>
+        `<option value="${escapeHTML(s.id)}">${escapeHTML(s.roll)} - ${escapeHTML(s.name)}</option>`
       ).join("");
 
     select.value = students.some(s => s.id === current)
@@ -833,9 +648,9 @@
   }
 
   function getReportData() {
-    const from = $("reportFrom").value || "0000-01-01";
-    const to = $("reportTo").value || "9999-12-31";
-    const selected = $("reportStudent").value || "all";
+    const from = $("reportFrom")?.value || "0000-01-01";
+    const to = $("reportTo")?.value || "9999-12-31";
+    const selected = $("reportStudent")?.value || "all";
 
     const dates = Object.keys(records)
       .filter(date => date >= from && date <= to)
@@ -843,12 +658,10 @@
 
     const selectedStudents = selected === "all"
       ? students
-      : students.filter(student => student.id === selected);
+      : students.filter(s => s.id === selected);
 
     return selectedStudents.map(student => {
-      let present = 0;
-      let absent = 0;
-      let leave = 0;
+      let present = 0, absent = 0, leave = 0;
 
       dates.forEach(date => {
         const status = records[date]?.[student.id];
@@ -873,13 +686,15 @@
   }
 
   function renderReports() {
+    if (!$("reportRows")) return;
+
     const data = getReportData();
 
-    const sessions = Object.keys(records).filter(date => {
-      const from = $("reportFrom").value || "0000-01-01";
-      const to = $("reportTo").value || "9999-12-31";
-      return date >= from && date <= to;
-    });
+    const from = $("reportFrom")?.value || "0000-01-01";
+    const to = $("reportTo")?.value || "9999-12-31";
+
+    const sessions = Object.keys(records)
+      .filter(date => date >= from && date <= to);
 
     const totals = data.reduce((sum, item) => {
       sum.present += item.present;
@@ -893,10 +708,10 @@
       ? Math.round(totals.present / marked * 100)
       : 0;
 
-    $("reportSessions").textContent = sessions.length;
-    $("reportPresent").textContent = totals.present;
-    $("reportAbsent").textContent = totals.absent;
-    $("reportRate").textContent = rate + "%";
+    if ($("reportSessions")) $("reportSessions").textContent = sessions.length;
+    if ($("reportPresent")) $("reportPresent").textContent = totals.present;
+    if ($("reportAbsent")) $("reportAbsent").textContent = totals.absent;
+    if ($("reportRate")) $("reportRate").textContent = rate + "%";
 
     $("reportRows").innerHTML = data.length
       ? data.map(item => `
@@ -913,13 +728,11 @@
   }
 
   $("applyReport")?.addEventListener("click", renderReports);
+  $("reportStudent")?.addEventListener("change", renderReports);
+  $("reportFrom")?.addEventListener("change", renderReports);
+  $("reportTo")?.addEventListener("change", renderReports);
 
-  function renderReportStudentOptionsAndRows() {
-    renderReportStudentOptions();
-    renderReports();
-  }
-
-  /* -------------------- EXPORT CSV -------------------- */
+  /* ---------------- CSV EXPORT ---------------- */
 
   function exportCSV() {
     const data = getReportData();
@@ -943,19 +756,21 @@
       "attendance-report.csv",
       "text/csv;charset=utf-8"
     );
+
+    toast("CSV downloaded.");
   }
 
   $("exportCsv")?.addEventListener("click", exportCSV);
 
-  /* -------------------- EXPORT EXCEL -------------------- */
+  /* ---------------- EXCEL EXPORT ---------------- */
 
   $("exportExcel")?.addEventListener("click", () => {
-    const data = getReportData();
-
     if (!window.XLSX) {
-      toast("Excel library is not available. Check your internet connection.");
+      toast("Excel library unavailable.");
       return;
     }
+
+    const data = getReportData();
 
     const worksheet = XLSX.utils.json_to_sheet(data.map(item => ({
       Roll: item.roll,
@@ -967,31 +782,37 @@
     })));
 
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Attendance");
-    XLSX.writeFile(workbook, "attendance-report.xlsx");
 
-    toast("Excel report downloaded.");
+    XLSX.utils.book_append_sheet(
+      workbook, worksheet, "Attendance"
+    );
+
+    XLSX.writeFile(workbook, "attendance-report.xlsx");
+    toast("Excel downloaded.");
   });
 
-  /* -------------------- EXPORT PDF -------------------- */
+  /* ---------------- PDF EXPORT ---------------- */
 
   $("exportPdf")?.addEventListener("click", () => {
-    const data = getReportData();
-
     if (!window.jspdf?.jsPDF) {
-      toast("PDF library is not available. Check your internet connection.");
+      toast("PDF library unavailable.");
       return;
     }
 
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF();
 
+    const data = getReportData();
+
     pdf.setFontSize(16);
     pdf.text("Smart Attendance System", 14, 18);
 
     pdf.setFontSize(10);
-    pdf.text("Hutatma Rajguru Mahavidyalaya", 14, 25);
-    pdf.text("11th Standard | Science | Division C", 14, 31);
+    pdf.text(settings.college, 14, 25);
+    pdf.text(
+      `${settings.standard} | ${settings.stream} | Division ${settings.division}`,
+      14, 31
+    );
 
     pdf.autoTable({
       startY: 38,
@@ -1006,35 +827,23 @@
     });
 
     pdf.save("attendance-report.pdf");
-    toast("PDF report downloaded.");
+    toast("PDF downloaded.");
   });
 
-  /* -------------------- FILE DOWNLOAD -------------------- */
+  /* ---------------- PRINT REPORT ---------------- */
 
-  function downloadFile(content, filename, type) {
-    const blob = new Blob([content], { type });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
+  $("printReport")?.addEventListener("click", () => {
+    window.print();
+  });
 
-    link.href = url;
-    link.download = filename;
-    link.click();
-
-    URL.revokeObjectURL(url);
-  }
-
-  /* -------------------- BACKUP -------------------- */
+  /* ---------------- BACKUP ---------------- */
 
   $("downloadBackup")?.addEventListener("click", () => {
-    if (!isAdmin()) {
-      toast("Only Admin can create backups.");
-      return;
-    }
-
     const backup = {
       app: "Smart Attendance System",
-      version: "4.0",
+      version: "5.0",
       createdAt: new Date().toISOString(),
+      settings,
       students,
       records
     };
@@ -1049,12 +858,6 @@
   });
 
   $("restoreFile")?.addEventListener("change", async event => {
-    if (!isAdmin()) {
-      toast("Only Admin can restore backups.");
-      event.target.value = "";
-      return;
-    }
-
     const file = event.target.files[0];
     if (!file) return;
 
@@ -1068,51 +871,43 @@
         throw new Error("Invalid backup file.");
       }
 
-      const validStudents = backup.students.every(student =>
-        student &&
-        typeof student.id === "string" &&
-        Number.isFinite(Number(student.roll)) &&
-        typeof student.name === "string"
+      const valid = backup.students.every(s =>
+        s && typeof s.id === "string" &&
+        Number.isFinite(Number(s.roll)) &&
+        typeof s.name === "string"
       );
 
-      if (!validStudents) {
-        throw new Error("Student data is invalid.");
-      }
+      if (!valid) throw new Error("Invalid student data.");
 
-      if (!confirm("Restore this backup? Current student and attendance data will be replaced.")) {
-        event.target.value = "";
-        return;
-      }
+      if (!confirm("Replace current data with this backup?")) return;
 
       students = backup.students;
       records = backup.records;
 
+      if (backup.settings) settings = backup.settings;
+
       persistData();
+      save(STORAGE.settings, settings);
+
       renderDashboard();
       renderStudents();
       renderAttendance();
+      renderCalendar();
       renderReports();
 
-      toast("Backup restored successfully.");
+      toast("Backup restored.");
 
     } catch (error) {
-      toast(error.message || "Unable to restore backup.");
+      toast(error.message || "Restore failed.");
+    } finally {
+      event.target.value = "";
     }
-
-    event.target.value = "";
   });
 
-  /* -------------------- CLEAR DATA -------------------- */
+  /* ---------------- CLEAR DATA ---------------- */
 
   $("clearData")?.addEventListener("click", () => {
-    if (!isAdmin()) {
-      toast("Only Admin can clear app data.");
-      return;
-    }
-
-    if (!confirm("Delete all students and attendance records? This cannot be undone.")) {
-      return;
-    }
+    if (!confirm("Delete all students and attendance records?")) return;
 
     students = [];
     records = {};
@@ -1125,58 +920,58 @@
     renderCalendar();
     renderReports();
 
-    toast("Student and attendance data cleared.");
+    toast("All attendance data cleared.");
   });
 
-  /* -------------------- THEME -------------------- */
+  /* ---------------- THEME ---------------- */
 
   function applyTheme(theme) {
     document.body.classList.toggle("dark", theme === "dark");
+
     localStorage.setItem(STORAGE.theme, theme);
 
-    const icon = theme === "dark" ? "☀" : "☾";
-    $("themeBtn").textContent = icon;
+    if ($("themeBtn")) {
+      $("themeBtn").textContent =
+        theme === "dark" ? "☀" : "☾";
+    }
   }
 
   function toggleTheme() {
-    const isDark = document.body.classList.contains("dark");
-    applyTheme(isDark ? "light" : "dark");
+    applyTheme(
+      document.body.classList.contains("dark")
+        ? "light"
+        : "dark"
+    );
   }
 
   $("themeBtn")?.addEventListener("click", toggleTheme);
   $("settingsTheme")?.addEventListener("click", toggleTheme);
 
-  /* -------------------- APPLICATION START -------------------- */
+  /* ---------------- AUTO SAVE / STORAGE STATUS ---------------- */
 
-  function startApplication() {
-    showApp();
+  window.addEventListener("beforeunload", persistData);
 
-    updateProfile();
-    applyPermissions();
+  window.addEventListener("storage", event => {
+    if (
+      event.key === STORAGE.students ||
+      event.key === STORAGE.records
+    ) {
+      students = load(STORAGE.students, []);
+      records = load(STORAGE.records, {});
 
-    $("attendanceDate").value = today();
-    $("calendarMonth").value = monthNow();
+      renderDashboard();
+      renderStudents();
+      renderAttendance();
+      renderCalendar();
+      renderReports();
+    }
+  });
 
-    renderDashboard();
-    renderStudents();
-    renderAttendance();
-    renderCalendar();
-    renderReportStudentOptionsAndRows();
-
-    showView("dashboard");
-  }
-
-  /* -------------------- INITIALIZATION -------------------- */
+  /* ---------------- INITIALIZE ---------------- */
 
   function initialize() {
     applyTheme(load(STORAGE.theme, "light"));
-
-    if (restoreSession()) {
-      startApplication();
-    } else {
-      showAuth();
-      authTab("login");
-    }
+    startApplication();
   }
 
   initialize();
