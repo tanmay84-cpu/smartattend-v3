@@ -4,92 +4,1099 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#2563eb">
-  <meta name="description" content="Smart Digital Attendance System for Hutatma Rajguru Mahavidyalaya">
-  <title>Smart Attendance System</title>
-  <link rel="manifest" href="manifest.json">
-  <link rel="icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="style.css">
+  <meta name="description" content="Smart Attendance System - Hutatma Rajguru Mahavidyalaya">
+  <meta name="application-name" content="Smart Attendance System">
+
+  <title>Smart Attendance System V4</title>
+
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./style.css">
+
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
+
 <body>
-<div class="app-shell">
+
+<!-- ================= LOGIN SYSTEM ================= -->
+
+<div id="authScreen" class="auth-screen">
+
+  <div class="auth-container">
+
+    <div class="auth-brand">
+      <div class="auth-logo">SA</div>
+      <h1>Smart Attendance</h1>
+      <p>Hutatma Rajguru Mahavidyalaya</p>
+      <span>11th Standard · Science · Division C</span>
+    </div>
+
+    <div class="auth-card">
+
+      <div class="auth-heading">
+        <h2 id="authTitle">Welcome Back!</h2>
+        <p id="authSubtitle">Login to access your attendance dashboard.</p>
+      </div>
+
+      <div class="auth-tabs">
+        <button type="button" id="loginTab" class="auth-tab active">
+          Login
+        </button>
+
+        <button type="button" id="signupTab" class="auth-tab">
+          Create Account
+        </button>
+      </div>
+
+      <form id="loginForm">
+
+        <label for="loginUsername">Username</label>
+        <input
+          type="text"
+          id="loginUsername"
+          placeholder="Enter your username"
+          autocomplete="username"
+          required
+        >
+
+        <label for="loginPassword">Password</label>
+        <input
+          type="password"
+          id="loginPassword"
+          placeholder="Enter your password"
+          autocomplete="current-password"
+          required
+        >
+
+        <div class="auth-options">
+          <label class="remember-option">
+            <input type="checkbox" id="rememberLogin">
+            Remember me
+          </label>
+        </div>
+
+        <button type="submit" class="primary auth-submit">
+          Login to Dashboard
+        </button>
+
+        <p id="loginMessage" class="auth-message" aria-live="polite"></p>
+
+      </form>
+
+      <form id="signupForm" class="hidden">
+
+        <label for="signupName">Full name</label>
+        <input
+          type="text"
+          id="signupName"
+          placeholder="Enter your full name"
+          maxlength="70"
+          required
+        >
+
+        <label for="signupUsername">Create username</label>
+        <input
+          type="text"
+          id="signupUsername"
+          placeholder="Choose a username"
+          minlength="3"
+          maxlength="30"
+          autocomplete="username"
+          required
+        >
+
+        <label for="signupPassword">Create password</label>
+        <input
+          type="password"
+          id="signupPassword"
+          placeholder="Create a password"
+          minlength="6"
+          autocomplete="new-password"
+          required
+        >
+
+        <label for="signupConfirmPassword">Confirm password</label>
+        <input
+          type="password"
+          id="signupConfirmPassword"
+          placeholder="Enter password again"
+          minlength="6"
+          autocomplete="new-password"
+          required
+        >
+
+        <label for="signupRole">Account type</label>
+        <select id="signupRole" required>
+          <option value="student">Student</option>
+          <option value="teacher">Teacher</option>
+        </select>
+
+        <button type="submit" class="primary auth-submit">
+          Create Account
+        </button>
+
+        <p id="signupMessage" class="auth-message" aria-live="polite"></p>
+
+      </form>
+
+      <div class="auth-footer">
+        <p>Smart Attendance System</p>
+        <small>Version 4.0 · Educational Project</small>
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+<!-- ================= MAIN APPLICATION ================= -->
+
+<div class="app-shell hidden" id="appShell">
+
+  <!-- SIDEBAR -->
+
   <aside class="sidebar" id="sidebar">
-    <div class="brand"><div class="brand-mark">SA</div><div><strong>Smart Attend</strong><small>Management system</small></div></div>
-    <div class="college-mini">Hutatma Rajguru Mahavidyalaya<br><span>11th Standard · Science · C</span></div>
+
+    <div class="brand">
+      <div class="brand-mark">SA</div>
+
+      <div>
+        <strong>Smart Attend</strong>
+        <small>Management System</small>
+      </div>
+    </div>
+
+    <div class="college-mini">
+      Hutatma Rajguru Mahavidyalaya
+      <br>
+      <span>11th Standard · Science · C</span>
+    </div>
+
     <nav id="navigation">
-      <button class="nav-link active" data-view="dashboard">▦ <span>Dashboard</span></button>
-      <button class="nav-link" data-view="students">♙ <span>Students</span></button>
-      <button class="nav-link" data-view="attendance">✓ <span>Take Attendance</span></button>
-      <button class="nav-link" data-view="calendar">▦ <span>Attendance Calendar</span></button>
-      <button class="nav-link" data-view="reports">▤ <span>Reports & Analytics</span></button>
-      <button class="nav-link" data-view="backup">⇅ <span>Backup & Settings</span></button>
+
+      <button class="nav-link active" data-view="dashboard">
+        ▦ <span>Dashboard</span>
+      </button>
+
+      <button class="nav-link" data-view="students" data-role="admin,teacher">
+        ♙ <span>Students</span>
+      </button>
+
+      <button class="nav-link" data-view="attendance" data-role="admin,teacher">
+        ✓ <span>Take Attendance</span>
+      </button>
+
+      <button class="nav-link" data-view="calendar">
+        ▦ <span>Attendance Calendar</span>
+      </button>
+
+      <button class="nav-link" data-view="reports">
+        ▤ <span>Reports & Analytics</span>
+      </button>
+
+      <button class="nav-link" data-view="backup" data-role="admin">
+        ⇅ <span>Backup & Settings</span>
+      </button>
+
+      <button class="nav-link" data-view="profile">
+        ◉ <span>My Profile</span>
+      </button>
+
     </nav>
-    <div class="sidebar-bottom"><span class="status-dot"></span> Local storage enabled</div>
+
+    <div class="sidebar-bottom">
+      <span class="status-dot"></span>
+      Local storage enabled
+    </div>
+
   </aside>
 
+
+  <!-- MAIN CONTENT -->
+
   <main class="main">
+
+    <!-- TOP BAR -->
+
     <header class="topbar">
-      <button class="menu-btn" id="menuBtn" aria-label="Toggle menu">☰</button>
-      <div><div class="eyebrow">COLLEGE ATTENDANCE PORTAL</div><h1 id="pageTitle">Dashboard</h1></div>
-      <div class="top-actions"><span class="today-label" id="todayLabel"></span><button class="icon-btn" id="themeBtn" title="Toggle theme">☾</button></div>
+
+      <button
+        class="menu-btn"
+        id="menuBtn"
+        type="button"
+        aria-label="Toggle menu"
+      >
+        ☰
+      </button>
+
+      <div>
+        <div class="eyebrow">COLLEGE ATTENDANCE PORTAL</div>
+        <h1 id="pageTitle">Dashboard</h1>
+      </div>
+
+      <div class="top-actions">
+
+        <span class="today-label" id="todayLabel"></span>
+
+        <button
+          class="icon-btn"
+          id="themeBtn"
+          type="button"
+          title="Toggle theme"
+        >
+          ☾
+        </button>
+
+        <div class="user-menu" id="userMenu">
+
+          <button type="button" class="user-profile-btn" id="userProfileBtn">
+            <span class="user-avatar" id="headerAvatar">U</span>
+
+            <span class="user-details">
+              <strong id="headerUserName">User</strong>
+              <small id="headerUserRole">Student</small>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            class="secondary small"
+            id="logoutBtn"
+          >
+            Logout
+          </button>
+
+        </div>
+
+      </div>
+
     </header>
 
+
+    <!-- ================= DASHBOARD ================= -->
+
     <section class="view active" id="dashboardView">
-      <div class="welcome"><div><p class="eyebrow">OVERVIEW</p><h2>Good day! <span class="wave">✦</span></h2><p>Here is your class attendance summary.</p></div><button class="primary" data-go="attendance">＋ Take attendance</button></div>
+
+      <div class="welcome">
+
+        <div>
+          <p class="eyebrow">OVERVIEW</p>
+          <h2>Welcome, <span id="welcomeUserName">User</span>!</h2>
+          <p>Here is your class attendance summary.</p>
+        </div>
+
+        <button class="primary" data-go="attendance">
+          ＋ Take Attendance
+        </button>
+
+      </div>
+
+
       <div class="stat-grid">
-        <article class="stat-card"><div class="stat-icon blue">♙</div><div><p>Total students</p><strong id="totalStudents">0</strong><small>Registered in this class</small></div></article>
-        <article class="stat-card"><div class="stat-icon green">✓</div><div><p>Present today</p><strong id="presentToday">0</strong><small id="presentSub">Today's records</small></div></article>
-        <article class="stat-card"><div class="stat-icon red">×</div><div><p>Absent today</p><strong id="absentToday">0</strong><small>Marked absent</small></div></article>
-        <article class="stat-card"><div class="stat-icon purple">％</div><div><p>Attendance rate</p><strong id="rateToday">0%</strong><small>Based on marked students</small></div></article>
+
+        <article class="stat-card">
+          <div class="stat-icon blue">♙</div>
+
+          <div>
+            <p>Total Students</p>
+            <strong id="totalStudents">0</strong>
+            <small>Registered in this class</small>
+          </div>
+        </article>
+
+        <article class="stat-card">
+          <div class="stat-icon green">✓</div>
+
+          <div>
+            <p>Present Today</p>
+            <strong id="presentToday">0</strong>
+            <small id="presentSub">Today's records</small>
+          </div>
+        </article>
+
+        <article class="stat-card">
+          <div class="stat-icon red">×</div>
+
+          <div>
+            <p>Absent Today</p>
+            <strong id="absentToday">0</strong>
+            <small>Marked absent</small>
+          </div>
+        </article>
+
+        <article class="stat-card">
+          <div class="stat-icon purple">％</div>
+
+          <div>
+            <p>Attendance Rate</p>
+            <strong id="rateToday">0%</strong>
+            <small>Based on marked students</small>
+          </div>
+        </article>
+
       </div>
+
+
       <div class="content-grid">
-        <article class="panel"><div class="panel-heading"><div><h3>Attendance overview</h3><p>Today's attendance distribution</p></div><span class="soft-tag" id="chartDate"></span></div><div class="chart-wrap"><canvas id="overviewChart"></canvas><div class="empty-chart" id="chartEmpty">Add students and mark attendance to see the chart.</div></div></article>
-        <article class="panel quick-panel"><div class="panel-heading"><div><h3>Quick actions</h3><p>Common tasks</p></div></div><button class="quick-action" data-go="students"><span>＋</span><div><b>Add a student</b><small>Register a new student</small></div>›</button><button class="quick-action" data-go="attendance"><span>✓</span><div><b>Mark attendance</b><small>Record today's status</small></div>›</button><button class="quick-action" data-go="reports"><span>▤</span><div><b>View reports</b><small>Review attendance history</small></div>›</button><button class="quick-action" data-go="backup"><span>⇩</span><div><b>Backup data</b><small>Keep a safe copy</small></div>›</button></article>
+
+        <article class="panel">
+
+          <div class="panel-heading">
+            <div>
+              <h3>Attendance Overview</h3>
+              <p>Today's attendance distribution</p>
+            </div>
+
+            <span class="soft-tag" id="chartDate"></span>
+          </div>
+
+          <div class="chart-wrap">
+            <canvas id="overviewChart"></canvas>
+
+            <div class="empty-chart" id="chartEmpty">
+              Add students and mark attendance to see the chart.
+            </div>
+          </div>
+
+        </article>
+
+
+        <article class="panel quick-panel">
+
+          <div class="panel-heading">
+            <div>
+              <h3>Quick Actions</h3>
+              <p>Common tasks</p>
+            </div>
+          </div>
+
+          <button class="quick-action" data-go="students">
+            <span>＋</span>
+            <div>
+              <b>Add a Student</b>
+              <small>Register a new student</small>
+            </div>
+            ›
+          </button>
+
+          <button class="quick-action" data-go="attendance">
+            <span>✓</span>
+            <div>
+              <b>Mark Attendance</b>
+              <small>Record today's status</small>
+            </div>
+            ›
+          </button>
+
+          <button class="quick-action" data-go="reports">
+            <span>▤</span>
+            <div>
+              <b>View Reports</b>
+              <small>Review attendance history</small>
+            </div>
+            ›
+          </button>
+
+          <button class="quick-action" data-go="backup">
+            <span>⇩</span>
+            <div>
+              <b>Backup Data</b>
+              <small>Keep a safe copy</small>
+            </div>
+            ›
+          </button>
+
+        </article>
+
       </div>
-      <article class="panel"><div class="panel-heading"><div><h3>Recent attendance</h3><p>Latest saved records</p></div><button class="text-btn" data-go="reports">View reports →</button></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Present</th><th>Absent</th><th>Leave</th><th>Not marked</th></tr></thead><tbody id="recentRows"><tr><td colspan="5" class="empty">No attendance saved yet.</td></tr></tbody></table></div></article>
+
+
+      <article class="panel">
+
+        <div class="panel-heading">
+          <div>
+            <h3>Recent Attendance</h3>
+            <p>Latest saved records</p>
+          </div>
+
+          <button class="text-btn" data-go="reports">
+            View Reports →
+          </button>
+        </div>
+
+        <div class="table-wrap">
+
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Present</th>
+                <th>Absent</th>
+                <th>Leave</th>
+                <th>Not Marked</th>
+              </tr>
+            </thead>
+
+            <tbody id="recentRows">
+              <tr>
+                <td colspan="5" class="empty">
+                  No attendance saved yet.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+        </div>
+
+      </article>
+
     </section>
+
+
+    <!-- ================= STUDENTS ================= -->
 
     <section class="view" id="studentsView">
-      <div class="section-intro"><div><h2>Student management</h2><p>Add, update, search or remove student records.</p></div><button class="primary" id="showStudentForm">＋ Add student</button></div>
-      <article class="panel form-panel hidden" id="studentFormPanel"><div class="panel-heading"><div><h3 id="studentFormTitle">Add new student</h3><p>Enter the student's details below.</p></div><button class="icon-btn" id="closeStudentForm">×</button></div><form id="studentForm"><input type="hidden" id="editStudentId"><div class="form-grid"><label>Roll number<input id="rollInput" type="number" min="1" placeholder="e.g. 1" required></label><label>Student full name<input id="nameInput" maxlength="70" placeholder="Enter full name" required></label><label>Parent/guardian (optional)<input id="parentInput" maxlength="70" placeholder="Parent name"></label><label>Contact (optional)<input id="contactInput" type="tel" maxlength="20" placeholder="Phone number"></label></div><div class="form-actions"><button type="button" class="secondary" id="cancelStudent">Cancel</button><button class="primary" type="submit">Save student</button></div></form></article>
-      <article class="panel"><div class="toolbar"><div><h3>All students <span class="count-pill" id="studentCount">0</span></h3><p>Class 11th · Division C · Science</p></div><input class="search" id="studentSearch" placeholder="⌕ Search name or roll no."></div><div class="table-wrap"><table><thead><tr><th>Roll no.</th><th>Student name</th><th>Guardian</th><th>Contact</th><th>Actions</th></tr></thead><tbody id="studentsRows"><tr><td colspan="5" class="empty">No students added. Select Add student to begin.</td></tr></tbody></table></div></article>
+
+      <div class="section-intro">
+
+        <div>
+          <h2>Student Management</h2>
+          <p>Add, update, search or remove student records.</p>
+        </div>
+
+        <button class="primary" id="showStudentForm">
+          ＋ Add Student
+        </button>
+
+      </div>
+
+
+      <article class="panel form-panel hidden" id="studentFormPanel">
+
+        <div class="panel-heading">
+
+          <div>
+            <h3 id="studentFormTitle">Add New Student</h3>
+            <p>Enter the student's details below.</p>
+          </div>
+
+          <button class="icon-btn" id="closeStudentForm" type="button">
+            ×
+          </button>
+
+        </div>
+
+
+        <form id="studentForm">
+
+          <input type="hidden" id="editStudentId">
+
+          <div class="form-grid">
+
+            <label>
+              Roll Number
+              <input
+                id="rollInput"
+                type="number"
+                min="1"
+                placeholder="e.g. 1"
+                required
+              >
+            </label>
+
+            <label>
+              Student Full Name
+              <input
+                id="nameInput"
+                maxlength="70"
+                placeholder="Enter full name"
+                required
+              >
+            </label>
+
+            <label>
+              Parent / Guardian
+              <input
+                id="parentInput"
+                maxlength="70"
+                placeholder="Optional"
+              >
+            </label>
+
+            <label>
+              Contact
+              <input
+                id="contactInput"
+                type="tel"
+                maxlength="20"
+                placeholder="Optional"
+              >
+            </label>
+
+          </div>
+
+
+          <div class="form-actions">
+
+            <button type="button" class="secondary" id="cancelStudent">
+              Cancel
+            </button>
+
+            <button class="primary" type="submit">
+              Save Student
+            </button>
+
+          </div>
+
+        </form>
+
+      </article>
+
+
+      <article class="panel">
+
+        <div class="toolbar">
+
+          <div>
+            <h3>
+              All Students
+              <span class="count-pill" id="studentCount">0</span>
+            </h3>
+
+            <p>Class 11th · Division C · Science</p>
+          </div>
+
+          <input
+            class="search"
+            id="studentSearch"
+            placeholder="⌕ Search name or roll number"
+          >
+
+        </div>
+
+
+        <div class="table-wrap">
+
+          <table>
+
+            <thead>
+              <tr>
+                <th>Roll Number</th>
+                <th>Student Name</th>
+                <th>Guardian</th>
+                <th>Contact</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+
+            <tbody id="studentsRows">
+              <tr>
+                <td colspan="5" class="empty">
+                  No students added. Select Add Student to begin.
+                </td>
+              </tr>
+            </tbody>
+
+          </table>
+
+        </div>
+
+      </article>
+
     </section>
+
+
+    <!-- ================= ATTENDANCE ================= -->
 
     <section class="view" id="attendanceView">
-      <div class="section-intro"><div><h2>Daily attendance</h2><p>Choose a date and mark each student's status.</p></div><div class="date-control"><label for="attendanceDate">Attendance date</label><input type="date" id="attendanceDate"></div></div>
-      <article class="panel"><div class="attendance-toolbar"><div><h3>Class register</h3><p id="attendanceHint">Mark each student present, absent or on leave.</p></div><div class="button-row"><button class="secondary small" id="allPresent">All present</button><button class="secondary small" id="allAbsent">All absent</button></div></div><div class="attendance-summary"><span class="summary-chip present-chip">Present <b id="markPresent">0</b></span><span class="summary-chip absent-chip">Absent <b id="markAbsent">0</b></span><span class="summary-chip leave-chip">Leave <b id="markLeave">0</b></span><span class="summary-chip neutral-chip">Unmarked <b id="markUnmarked">0</b></span></div><div class="table-wrap"><table><thead><tr><th>Roll</th><th>Student</th><th colspan="3">Attendance status</th></tr></thead><tbody id="attendanceRows"><tr><td colspan="5" class="empty">Add students before taking attendance.</td></tr></tbody></table></div><div class="save-bar"><span id="saveMessage">Changes are saved when you press Save attendance.</span><button class="primary" id="saveAttendance">Save attendance</button></div></article>
+
+      <div class="section-intro">
+
+        <div>
+          <h2>Daily Attendance</h2>
+          <p>Choose a date and mark each student's status.</p>
+        </div>
+
+        <div class="date-control">
+          <label for="attendanceDate">Attendance Date</label>
+          <input type="date" id="attendanceDate">
+        </div>
+
+      </div>
+
+
+      <article class="panel">
+
+        <div class="attendance-toolbar">
+
+          <div>
+            <h3>Class Register</h3>
+            <p id="attendanceHint">
+              Mark each student present, absent or on leave.
+            </p>
+          </div>
+
+          <div class="button-row">
+
+            <button class="secondary small" id="allPresent">
+              All Present
+            </button>
+
+            <button class="secondary small" id="allAbsent">
+              All Absent
+            </button>
+
+          </div>
+
+        </div>
+
+
+        <div class="attendance-summary">
+
+          <span class="summary-chip present-chip">
+            Present <b id="markPresent">0</b>
+          </span>
+
+          <span class="summary-chip absent-chip">
+            Absent <b id="markAbsent">0</b>
+          </span>
+
+          <span class="summary-chip leave-chip">
+            Leave <b id="markLeave">0</b>
+          </span>
+
+          <span class="summary-chip neutral-chip">
+            Unmarked <b id="markUnmarked">0</b>
+          </span>
+
+        </div>
+
+
+        <div class="table-wrap">
+
+          <table>
+
+            <thead>
+              <tr>
+                <th>Roll</th>
+                <th>Student</th>
+                <th colspan="3">Attendance Status</th>
+              </tr>
+            </thead>
+
+            <tbody id="attendanceRows">
+              <tr>
+                <td colspan="5" class="empty">
+                  Add students before taking attendance.
+                </td>
+              </tr>
+            </tbody>
+
+          </table>
+
+        </div>
+
+
+        <div class="save-bar">
+
+          <span id="saveMessage">
+            Changes are saved when you press Save Attendance.
+          </span>
+
+          <button class="primary" id="saveAttendance">
+            Save Attendance
+          </button>
+
+        </div>
+
+      </article>
+
     </section>
+
+
+    <!-- ================= CALENDAR ================= -->
 
     <section class="view" id="calendarView">
-      <div class="section-intro"><div><h2>Attendance calendar</h2><p>Explore saved attendance by date.</p></div><div class="date-control"><label for="calendarMonth">Select month</label><input type="month" id="calendarMonth"></div></div>
-      <article class="panel"><div class="calendar-legend"><span><i class="legend-dot present-dot"></i> Attendance saved</span><span><i class="legend-dot absent-dot"></i> No record</span></div><div class="calendar-grid" id="calendarGrid"></div><div class="calendar-detail" id="calendarDetail">Select a date to view its attendance summary.</div></article>
+
+      <div class="section-intro">
+
+        <div>
+          <h2>Attendance Calendar</h2>
+          <p>Explore saved attendance by date.</p>
+        </div>
+
+        <div class="date-control">
+          <label for="calendarMonth">Select Month</label>
+          <input type="month" id="calendarMonth">
+        </div>
+
+      </div>
+
+
+      <article class="panel">
+
+        <div class="calendar-legend">
+
+          <span>
+            <i class="legend-dot present-dot"></i>
+            Attendance Saved
+          </span>
+
+          <span>
+            <i class="legend-dot absent-dot"></i>
+            No Record
+          </span>
+
+        </div>
+
+        <div class="calendar-grid" id="calendarGrid"></div>
+
+        <div class="calendar-detail" id="calendarDetail">
+          Select a date to view its attendance summary.
+        </div>
+
+      </article>
+
     </section>
+
+
+    <!-- ================= REPORTS ================= -->
 
     <section class="view" id="reportsView">
-      <div class="section-intro"><div><h2>Reports & analytics</h2><p>Review attendance performance and export records.</p></div><div class="button-row"><button class="secondary" id="exportCsv">Export CSV</button><button class="secondary" id="exportExcel">Export Excel</button><button class="primary" id="exportPdf">Export PDF</button></div></div>
-      <article class="panel"><div class="report-filters"><label>From date<input type="date" id="reportFrom"></label><label>To date<input type="date" id="reportTo"></label><label>Student<select id="reportStudent"><option value="all">All students</option></select></label><button class="secondary" id="applyReport">Apply filters</button></div><div class="stat-grid report-stats"><article class="stat-card"><div><p>Marked sessions</p><strong id="reportSessions">0</strong></div></article><article class="stat-card"><div><p>Present marks</p><strong id="reportPresent">0</strong></div></article><article class="stat-card"><div><p>Absent marks</p><strong id="reportAbsent">0</strong></div></article><article class="stat-card"><div><p>Average attendance</p><strong id="reportRate">0%</strong></div></article></div><div class="table-wrap"><table><thead><tr><th>Roll</th><th>Student</th><th>Present</th><th>Absent</th><th>Leave</th><th>Attendance %</th></tr></thead><tbody id="reportRows"><tr><td colspan="6" class="empty">No report data available.</td></tr></tbody></table></div></article>
+
+      <div class="section-intro">
+
+        <div>
+          <h2>Reports & Analytics</h2>
+          <p>Review attendance performance and export records.</p>
+        </div>
+
+        <div class="button-row">
+
+          <button class="secondary" id="exportCsv">
+            Export CSV
+          </button>
+
+          <button class="secondary" id="exportExcel">
+            Export Excel
+          </button>
+
+          <button class="primary" id="exportPdf">
+            Export PDF
+          </button>
+
+        </div>
+
+      </div>
+
+
+      <article class="panel">
+
+        <div class="report-filters">
+
+          <label>
+            From Date
+            <input type="date" id="reportFrom">
+          </label>
+
+          <label>
+            To Date
+            <input type="date" id="reportTo">
+          </label>
+
+          <label>
+            Student
+
+            <select id="reportStudent">
+              <option value="all">All Students</option>
+            </select>
+
+          </label>
+
+          <button class="secondary" id="applyReport">
+            Apply Filters
+          </button>
+
+        </div>
+
+
+        <div class="stat-grid report-stats">
+
+          <article class="stat-card">
+            <div>
+              <p>Marked Sessions</p>
+              <strong id="reportSessions">0</strong>
+            </div>
+          </article>
+
+          <article class="stat-card">
+            <div>
+              <p>Present Marks</p>
+              <strong id="reportPresent">0</strong>
+            </div>
+          </article>
+
+          <article class="stat-card">
+            <div>
+              <p>Absent Marks</p>
+              <strong id="reportAbsent">0</strong>
+            </div>
+          </article>
+
+          <article class="stat-card">
+            <div>
+              <p>Average Attendance</p>
+              <strong id="reportRate">0%</strong>
+            </div>
+          </article>
+
+        </div>
+
+
+        <div class="table-wrap">
+
+          <table>
+
+            <thead>
+              <tr>
+                <th>Roll</th>
+                <th>Student</th>
+                <th>Present</th>
+                <th>Absent</th>
+                <th>Leave</th>
+                <th>Attendance %</th>
+              </tr>
+            </thead>
+
+            <tbody id="reportRows">
+              <tr>
+                <td colspan="6" class="empty">
+                  No report data available.
+                </td>
+              </tr>
+            </tbody>
+
+          </table>
+
+        </div>
+
+      </article>
+
     </section>
 
+
+    <!-- ================= BACKUP & SETTINGS ================= -->
+
     <section class="view" id="backupView">
-      <div class="section-intro"><div><h2>Backup & settings</h2><p>Protect your records and manage app preferences.</p></div></div>
-      <div class="settings-grid"><article class="panel"><div class="settings-icon">⇩</div><h3>Export backup</h3><p>Download all students and attendance records as a JSON file.</p><button class="primary" id="downloadBackup">Download backup</button></article><article class="panel"><div class="settings-icon">⇧</div><h3>Restore backup</h3><p>Import a backup JSON file. Existing app data will be replaced.</p><label class="file-button secondary">Choose backup file<input type="file" id="restoreFile" accept=".json,application/json"></label></article><article class="panel"><div class="settings-icon">☾</div><h3>Appearance</h3><p>Switch between light and dark themes.</p><button class="secondary" id="settingsTheme">Toggle theme</button></article><article class="panel"><div class="settings-icon">ⓘ</div><h3>About this app</h3><p>Smart Attendance System · Version 3.0</p><p class="muted">Hutatma Rajguru Mahavidyalaya<br>11th Standard · Science · Division C</p></article></div>
-      <article class="panel danger-panel"><h3>Clear all app data</h3><p>This permanently deletes students and attendance records from this browser. Export a backup first.</p><button class="danger" id="clearData">Delete all data</button></article>
+
+      <div class="section-intro">
+
+        <div>
+          <h2>Backup & Settings</h2>
+          <p>Protect your records and manage app preferences.</p>
+        </div>
+
+      </div>
+
+
+      <div class="settings-grid">
+
+        <article class="panel">
+
+          <div class="settings-icon">⇩</div>
+
+          <h3>Export Backup</h3>
+
+          <p>
+            Download students and attendance records as a JSON file.
+          </p>
+
+          <button class="primary" id="downloadBackup">
+            Download Backup
+          </button>
+
+        </article>
+
+
+        <article class="panel">
+
+          <div class="settings-icon">⇧</div>
+
+          <h3>Restore Backup</h3>
+
+          <p>
+            Import a backup JSON file. Existing app data will be replaced.
+          </p>
+
+          <label class="file-button secondary">
+            Choose Backup File
+
+            <input
+              type="file"
+              id="restoreFile"
+              accept=".json,application/json"
+            >
+          </label>
+
+        </article>
+
+
+        <article class="panel">
+
+          <div class="settings-icon">☾</div>
+
+          <h3>Appearance</h3>
+
+          <p>Switch between light and dark themes.</p>
+
+          <button class="secondary" id="settingsTheme">
+            Toggle Theme
+          </button>
+
+        </article>
+
+
+        <article class="panel">
+
+          <div class="settings-icon">ⓘ</div>
+
+          <h3>About This App</h3>
+
+          <p>Smart Attendance System · Version 4.0</p>
+
+          <p class="muted">
+            Hutatma Rajguru Mahavidyalaya
+            <br>
+            11th Standard · Science · Division C
+          </p>
+
+        </article>
+
+      </div>
+
+
+      <article class="panel danger-panel">
+
+        <h3>Clear All App Data</h3>
+
+        <p>
+          This permanently deletes students and attendance records
+          from this browser. Export a backup first.
+        </p>
+
+        <button class="danger" id="clearData">
+          Delete All Data
+        </button>
+
+      </article>
+
     </section>
-    <footer>Smart Attendance System <span>•</span> Hutatma Rajguru Mahavidyalaya</footer>
+
+
+    <!-- ================= PROFILE ================= -->
+
+    <section class="view" id="profileView">
+
+      <div class="section-intro">
+        <div>
+          <h2>My Profile</h2>
+          <p>View your account information.</p>
+        </div>
+      </div>
+
+
+      <article class="panel profile-panel">
+
+        <div class="profile-avatar" id="profileAvatar">
+          U
+        </div>
+
+        <h2 id="profileName">User Name</h2>
+
+        <p id="profileUsername">@username</p>
+
+        <span class="role-badge" id="profileRole">
+          Student
+        </span>
+
+        <div class="profile-information">
+
+          <div>
+            <span>Full Name</span>
+            <strong id="profileFullName">-</strong>
+          </div>
+
+          <div>
+            <span>Username</span>
+            <strong id="profileUsernameValue">-</strong>
+          </div>
+
+          <div>
+            <span>Account Type</span>
+            <strong id="profileRoleValue">-</strong>
+          </div>
+
+          <div>
+            <span>Institution</span>
+            <strong>Hutatma Rajguru Mahavidyalaya</strong>
+          </div>
+
+          <div>
+            <span>Class</span>
+            <strong>11th Science · Division C</strong>
+          </div>
+
+        </div>
+
+        <button class="danger" id="profileLogoutBtn">
+          Logout
+        </button>
+
+      </article>
+
+    </section>
+
+
+    <!-- FOOTER -->
+
+    <footer>
+      Smart Attendance System
+      <span>•</span>
+      Hutatma Rajguru Mahavidyalaya
+    </footer>
+
   </main>
+
 </div>
-<div class="toast" id="toast" role="status"></div>
-<script src="script.js"></script>
+
+
+<!-- ================= NOTIFICATION ================= -->
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+
+<!-- ================= APPLICATION JAVASCRIPT ================= -->
+
+<script src="./script.js"></script>
+
+
+<!-- ================= SERVICE WORKER ================= -->
 
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./service-worker.js")
       .then(registration => {
-        console.log("Service Worker registered:", registration.scope);
+        console.log(
+          "Smart Attendance Service Worker registered:",
+          registration.scope
+        );
       })
       .catch(error => {
         console.error("Service Worker registration failed:", error);
@@ -98,6 +1105,5 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 
-</body>
 </body>
 </html>
