@@ -1,223 +1,236 @@
 
-/* =========================================================
-   PREMIUM MORNING SKY LOGIN UI
-   Smart Attendance System V4.0
-   Login + Signup only
-   ========================================================= */
+/* =====================================================
+   SMART ATTENDANCE V5 - DARK NAVY LOGIN DESIGN
+   Screenshot-inspired responsive login interface
+   ===================================================== */
 
-(() => {
+(function () {
   "use strict";
-
-  const $ = id => document.getElementById(id);
-
-  /* INJECT LOGIN STYLES */
 
   const style = document.createElement("style");
 
+  style.id = "smart-login-theme";
+
   style.textContent = `
-    body.auth-mode {
-      background: #eaf5ff;
+
+  /* MAIN BACKGROUND */
+
+  body.auth-mode {
+    background: #101827 !important;
+    color: #f5f7fb;
+  }
+
+  body.auth-mode #authScreen {
+    min-height: 100vh;
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 35px 16px;
+    background: #101827 !important;
+    overflow-x: hidden;
+  }
+
+  /* LOGIN CARD */
+
+  body.auth-mode #authScreen .auth-card,
+  body.auth-mode #authScreen .login-card {
+    width: 100%;
+    max-width: 510px;
+    box-sizing: border-box;
+    padding: 38px 40px;
+    border-radius: 27px;
+    background: #1b2b40;
+    border: 1px solid #34465d;
+    box-shadow: 0 15px 45px rgba(0,0,0,.18);
+    color: #f5f7fb;
+    animation: loginAppear .5s ease;
+  }
+
+  /* HEADING */
+
+  body.auth-mode #authScreen h1,
+  body.auth-mode #authScreen h2 {
+    color: #ffffff !important;
+    font-size: 36px;
+    font-weight: 800;
+    text-align: center;
+    margin-bottom: 14px;
+  }
+
+  body.auth-mode #authScreen p {
+    color: #aab8ca !important;
+    text-align: center;
+    line-height: 1.6;
+  }
+
+  /* LOGIN / SIGNUP TABS */
+
+  body.auth-mode #authScreen #loginTab,
+  body.auth-mode #authScreen #signupTab {
+    width: 49%;
+    min-height: 62px;
+    border-radius: 13px;
+    border: none;
+    padding: 12px;
+    font-size: 16px;
+    font-weight: 600;
+    background: #f0f0f0;
+    color: #151515;
+    margin-bottom: 22px;
+    transition: .25s ease;
+  }
+
+  body.auth-mode #authScreen #loginTab.active,
+  body.auth-mode #authScreen #signupTab.active {
+    background: #2857d9 !important;
+    color: #ffffff !important;
+  }
+
+  /* LABELS */
+
+  body.auth-mode #authScreen label {
+    display: block;
+    color: #f0f4fa !important;
+    font-size: 16px;
+    font-weight: 700;
+    margin: 13px 0 9px;
+  }
+
+  /* INPUTS */
+
+  body.auth-mode #authScreen input,
+  body.auth-mode #authScreen select {
+    width: 100%;
+    min-height: 59px;
+    box-sizing: border-box;
+    padding: 14px 17px;
+    border-radius: 14px;
+    border: 1px solid #3b4d63;
+    background: #1a2a3e !important;
+    color: #ffffff !important;
+    font-size: 16px;
+    outline: none;
+    margin-bottom: 13px;
+    transition: .2s ease;
+  }
+
+  body.auth-mode #authScreen input::placeholder {
+    color: #8291a4;
+  }
+
+  body.auth-mode #authScreen input:focus,
+  body.auth-mode #authScreen select:focus {
+    border-color: #3976ff;
+    box-shadow: 0 0 0 3px rgba(57,118,255,.16);
+  }
+
+  /* MAIN BUTTON */
+
+  body.auth-mode #authScreen button[type="submit"] {
+    width: 100%;
+    min-height: 63px;
+    margin-top: 15px;
+    border: none;
+    border-radius: 14px;
+    background: #2857d9;
+    color: white;
+    font-size: 18px;
+    font-weight: 700;
+    box-shadow: 0 5px 15px rgba(40,87,217,.2);
+    transition: .2s ease;
+  }
+
+  body.auth-mode #authScreen button[type="submit"]:hover {
+    background: #3569f0;
+    transform: translateY(-2px);
+  }
+
+  /* ERROR MESSAGES */
+
+  body.auth-mode #authScreen #loginMessage,
+  body.auth-mode #authScreen #signupMessage {
+    color: #ff8d8d !important;
+    font-size: 14px;
+    text-align: center;
+  }
+
+  /* CHECKBOX */
+
+  body.auth-mode #authScreen input[type="checkbox"] {
+    width: 18px;
+    min-height: 18px;
+    accent-color: #3976ff;
+  }
+
+  /* HIDDEN ELEMENTS */
+
+  body.auth-mode #authScreen .hidden {
+    display: none !important;
+  }
+
+  /* ANIMATION */
+
+  @keyframes loginAppear {
+    from {
+      opacity: 0;
+      transform: translateY(15px);
     }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* MOBILE */
+
+  @media(max-width: 600px) {
 
     body.auth-mode #authScreen {
-      min-height: 100vh;
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 25px;
-      position: relative;
-      overflow: hidden;
-      background:
-        linear-gradient(
-          180deg,
-          rgba(120,190,255,.18),
-          rgba(255,255,255,.12),
-          rgba(255,215,150,.25)
-        ),
-        url("https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=2000&q=85")
-        center/cover no-repeat;
+      padding: 30px 24px;
+      align-items: flex-start;
     }
 
-    body.auth-mode #authScreen::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(
-        135deg,
-        rgba(15,55,100,.15),
-        rgba(255,255,255,.12),
-        rgba(255,190,120,.15)
-      );
-      pointer-events: none;
-    }
-
-    body.auth-mode #authScreen > * {
-      position: relative;
-      z-index: 1;
-    }
-
-    body.auth-mode #authScreen .auth-card {
-      width: 100%;
-      max-width: 430px;
-      padding: 35px;
+    body.auth-mode #authScreen .auth-card,
+    body.auth-mode #authScreen .login-card {
+      padding: 30px 40px;
       border-radius: 25px;
-      background: rgba(255,255,255,.86);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(255,255,255,.9);
-      box-shadow: 0 20px 65px rgba(20,65,110,.2);
-      animation: skyEnter .65s ease;
     }
 
     body.auth-mode #authScreen h1,
     body.auth-mode #authScreen h2 {
-      color: #174b78;
-      font-weight: 800;
-      letter-spacing: -.5px;
-    }
-
-    body.auth-mode #authScreen p {
-      color: #66819a;
-      line-height: 1.6;
+      font-size: 32px;
     }
 
     body.auth-mode #authScreen input,
     body.auth-mode #authScreen select {
-      width: 100%;
-      padding: 14px 15px;
-      margin: 7px 0 15px;
-      border: 1px solid #d5e7f7;
-      border-radius: 12px;
-      background: rgba(255,255,255,.9);
-      color: #214768;
-      outline: none;
-      font-size: 15px;
-      transition: .25s;
-      box-sizing: border-box;
-    }
-
-    body.auth-mode #authScreen input:focus,
-    body.auth-mode #authScreen select:focus {
-      border-color: #4299e1;
-      box-shadow: 0 0 0 4px rgba(66,153,225,.13);
-    }
-
-    body.auth-mode #authScreen label {
-      color: #315b7c;
-      font-size: 13px;
-      font-weight: 700;
-    }
-
-    body.auth-mode #authScreen button {
-      cursor: pointer;
-      transition: .25s ease;
+      min-height: 62px;
+      font-size: 16px;
     }
 
     body.auth-mode #authScreen button[type="submit"] {
-      width: 100%;
-      padding: 14px;
-      border: none;
-      border-radius: 13px;
-      color: white;
-      font-size: 16px;
-      font-weight: 700;
-      background: linear-gradient(110deg,#268bd2,#5865d9);
-      box-shadow: 0 7px 18px rgba(54,120,210,.25);
+      min-height: 63px;
+    }
+  }
+
+  @media(max-width: 380px) {
+    body.auth-mode #authScreen {
+      padding: 22px 14px;
     }
 
-    body.auth-mode #authScreen button[type="submit"]:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 10px 23px rgba(54,120,210,.35);
+    body.auth-mode #authScreen .auth-card,
+    body.auth-mode #authScreen .login-card {
+      padding: 25px 20px;
     }
+  }
 
-    body.auth-mode #authScreen button:active {
-      transform: scale(.98);
-    }
-
-    body.auth-mode #authScreen .active {
-      color: #1766a7;
-      border-color: #4599dc;
-    }
-
-    body.auth-mode #authScreen .hidden {
-      display: none !important;
-    }
-
-    body.auth-mode #authScreen #loginMessage,
-    body.auth-mode #authScreen #signupMessage {
-      color: #d04444;
-      font-size: 13px;
-      margin: 8px 0;
-    }
-
-    @keyframes skyEnter {
-      from {
-        opacity: 0;
-        transform: translateY(20px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    @media(max-width: 500px) {
-      body.auth-mode #authScreen {
-        padding: 15px;
-      }
-
-      body.auth-mode #authScreen .auth-card {
-        padding: 24px 19px;
-        border-radius: 20px;
-      }
-    }
   `;
 
+  const oldStyle = document.getElementById("smart-login-theme");
+
+  if (oldStyle) oldStyle.remove();
+
   document.head.appendChild(style);
-
-  /* AUTH SCREEN */
-
-  function showAuth() {
-    $("authScreen")?.classList.remove("hidden");
-    $("appShell")?.classList.add("hidden");
-    document.body.classList.add("auth-mode");
-    authTab("login");
-  }
-
-  function showApp() {
-    $("authScreen")?.classList.add("hidden");
-    $("appShell")?.classList.remove("hidden");
-    document.body.classList.remove("auth-mode");
-  }
-
-  function authTab(mode) {
-    const login = mode === "login";
-
-    $("loginForm")?.classList.toggle("hidden", !login);
-    $("signupForm")?.classList.toggle("hidden", login);
-
-    $("loginTab")?.classList.toggle("active", login);
-    $("signupTab")?.classList.toggle("active", !login);
-
-    $("authTitle").textContent = login
-      ? "Good Morning ☀️"
-      : "Create Your Account";
-
-    $("authSubtitle").textContent = login
-      ? "A fresh day, a fresh start. Welcome back!"
-      : "Join Smart Attendance System today.";
-
-    $("loginMessage").textContent = "";
-    $("signupMessage").textContent = "";
-  }
-
-  $("loginTab")?.addEventListener("click", () => authTab("login"));
-  $("signupTab")?.addEventListener("click", () => authTab("signup"));
-
-  // Expose functions to the existing application.
-  window.showAuth = showAuth;
-  window.showApp = showApp;
-  window.authTab = authTab;
 
 })();
