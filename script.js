@@ -1,129 +1,1184 @@
-/* Smart Attendance System V3.0
-   Data is stored in this browser using localStorage. Export backups regularly. */
+
+/* =========================================================
+   SMART ATTENDANCE SYSTEM V4.0
+   Hutatma Rajguru Mahavidyalaya
+   HTML + CSS + JavaScript
+   ========================================================= */
+
 (() => {
   "use strict";
+
+  /* -------------------- HELPERS -------------------- */
+
   const $ = id => document.getElementById(id);
-  const today = () => new Date().toLocaleDateString("en-CA");
-  const monthNow = () => today().slice(0,7);
-  const load = (key, fallback) => { try { const v=JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch { return fallback; } };
-  let students = load("smartAttendanceStudents", []);
-  let records = load("smartAttendanceRecords", {});
-  let chart = null, selectedCalendarDate = "";
-  const statusNames = {present:"Present", absent:"Absent", leave:"Leave"};
-  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const save = () => { localStorage.setItem("smartAttendanceStudents",JSON.stringify(students)); localStorage.setItem("smartAttendanceRecords",JSON.stringify(records)); };
-  const toast = msg => { const el=$("toast"); el.textContent=msg; el.classList.add("show"); clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.classList.remove("show"),2600); };
-  const dateLabel = d => new Date(d+"T00:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
-  const getDay = d => records[d] || {};
-  const countDay = d => { const r=getDay(d); return {present:Object.values(r).filter(x=>x==="present").length,absent:Object.values(r).filter(x=>x==="absent").length,leave:Object.values(r).filter(x=>x==="leave").length,marked:Object.keys(r).length}; };
-  const showView = name => {
-    document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
-    $(name+"View").classList.add("active");
-    document.querySelectorAll(".nav-link").forEach(b=>b.classList.toggle("active",b.dataset.view===name));
-    $("pageTitle").textContent=({dashboard:"Dashboard",students:"Students",attendance:"Take Attendance",calendar:"Attendance Calendar",reports:"Reports & Analytics",backup:"Backup & Settings"})[name];
-    $("sidebar").classList.remove("open");
-    if(name==="dashboard") renderDashboard(); if(name==="students") renderStudents(); if(name==="attendance") renderAttendance(); if(name==="calendar") renderCalendar(); if(name==="reports") renderReports();
-  };
-  document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
-  document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.go)));
-  $("menuBtn").addEventListener("click",()=>$("sidebar").classList.toggle("open"));
-  $("todayLabel").textContent=dateLabel(today()); $("chartDate").textContent=dateLabel(today());
-  $("attendanceDate").value=today(); $("calendarMonth").value=monthNow(); $("reportFrom").value=monthNow()+"-01"; $("reportTo").value=today();
 
-  function renderDashboard(){
-    const c=countDay(today()), total=students.length, rate=c.marked?Math.round(c.present/c.marked*100):0;
-    $("totalStudents").textContent=total; $("presentToday").textContent=c.present; $("absentToday").textContent=c.absent; $("rateToday").textContent=rate+"%"; $("presentSub").textContent=c.marked+" of "+total+" marked";
-    $("chartEmpty").style.display=c.marked?"none":"grid";
-    if(chart) chart.destroy();
-    if(window.Chart){ chart=new Chart($("overviewChart"),{type:"doughnut",data:{labels:["Present","Absent","Leave"],datasets:[{data:[c.present,c.absent,c.leave],backgroundColor:["#16a36f","#e05a61","#e8ad3c"],borderWidth:0,hoverOffset:4}]},options:{responsive:true,maintainAspectRatio:false,cutout:"68%",plugins:{legend:{position:"bottom",labels:{usePointStyle:true,boxWidth:7,font:{size:10}}}}}}); }
-    const dates=Object.keys(records).sort().reverse().slice(0,5);
-    $("recentRows").innerHTML=dates.length?dates.map(d=>{const x=countDay(d);return `<tr><td>${dateLabel(d)}</td><td>${x.present}</td><td>${x.absent}</td><td>${x.leave}</td><td>${Math.max(0,students.length-x.marked)}</td></tr>`}).join(""):'<tr><td colspan="5" class="empty">No attendance saved yet.</td></tr>';
-  }
-  function renderStudents(){
-    const q=$("studentSearch").value.trim().toLowerCase();
-    const list=[...students].sort((a,b)=>a.roll-b.roll).filter(s=>String(s.roll).includes(q)||s.name.toLowerCase().includes(q));
-    $("studentCount").textContent=students.length;
-    $("studentsRows").innerHTML=list.length?list.map(s=>`<tr><td>${s.roll}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.parent||"—")}</td><td>${esc(s.contact||"—")}</td><td><button class="action-btn" data-edit="${s.id}">Edit</button><button class="action-btn delete" data-delete="${s.id}">Delete</button></td></tr>`).join(""):'<tr><td colspan="5" class="empty">No matching students found.</td></tr>';
-    $("studentsRows").querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>editStudent(b.dataset.edit));
-    $("studentsRows").querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>deleteStudent(b.dataset.delete));
-  }
-  function openStudentForm(s=null){
-    $("studentFormPanel").classList.remove("hidden"); $("studentFormTitle").textContent=s?"Edit student":"Add new student";
-    $("editStudentId").value=s?.id||""; $("rollInput").value=s?.roll??(students.length?Math.max(...students.map(x=>x.roll))+1:1);
-    $("nameInput").value=s?.name||""; $("parentInput").value=s?.parent||""; $("contactInput").value=s?.contact||"";
-    $("nameInput").focus();
-  }
-  function closeStudentForm(){ $("studentFormPanel").classList.add("hidden"); $("studentForm").reset(); $("editStudentId").value=""; }
-  $("showStudentForm").onclick=()=>openStudentForm(); $("closeStudentForm").onclick=closeStudentForm; $("cancelStudent").onclick=closeStudentForm;
-  $("studentForm").onsubmit=e=>{
-    e.preventDefault(); const id=$("editStudentId").value, roll=Number($("rollInput").value), name=$("nameInput").value.trim();
-    if(!Number.isInteger(roll)||roll<1||!name)return toast("Enter a valid roll number and student name.");
-    if(students.some(s=>s.roll===roll&&s.id!==id))return toast("That roll number already exists.");
-    if(students.some(s=>s.name.toLowerCase()===name.toLowerCase()&&s.id!==id))return toast("A student with this name already exists.");
-    const item={id:id||crypto.randomUUID(),roll,name,parent:$("parentInput").value.trim(),contact:$("contactInput").value.trim()};
-    if(id) students=students.map(s=>s.id===id?item:s); else students.push(item);
-    students.sort((a,b)=>a.roll-b.roll); save(); closeStudentForm(); renderStudents(); renderDashboard(); toast(id?"Student updated.":"Student added.");
-  };
-  function editStudent(id){const s=students.find(x=>x.id===id);if(s)openStudentForm(s);}
-  function deleteStudent(id){const s=students.find(x=>x.id===id);if(!s||!confirm(`Delete ${s.name}? Their saved attendance history will also be removed.`))return;students=students.filter(x=>x.id!==id);Object.keys(records).forEach(d=>delete records[d][id]);save();renderStudents();renderDashboard();toast("Student deleted.");}
-  $("studentSearch").addEventListener("input",renderStudents);
+  const today = () => new Date().toISOString().slice(0, 10);
 
-  function renderAttendance(){
-    const d=$("attendanceDate").value||today(), r=getDay(d);
-    $("attendanceRows").innerHTML=students.length?[...students].sort((a,b)=>a.roll-b.roll).map(s=>`<tr><td>${s.roll}</td><td><b>${esc(s.name)}</b></td><td colspan="3"><select class="status-select" data-student="${s.id}"><option value="">Not marked</option><option value="present">Present</option><option value="absent">Absent</option><option value="leave">Leave</option></select></td></tr>`).join(""):'<tr><td colspan="5" class="empty">Add students before taking attendance.</td></tr>';
-    $("attendanceRows").querySelectorAll("select").forEach(sel=>{sel.value=r[sel.dataset.student]||"";sel.onchange=updateMarkCounts;});
-    $("attendanceHint").textContent=`${dateLabel(d)} · ${students.length} students in class`; updateMarkCounts();
-  }
-  function currentMarks(){const o={};$("attendanceRows").querySelectorAll("select").forEach(s=>{if(s.value)o[s.dataset.student]=s.value;});return o;}
-  function updateMarkCounts(){const vals=[...$("attendanceRows").querySelectorAll("select")].map(x=>x.value);["present","absent","leave"].forEach(k=>$("mark"+k[0].toUpperCase()+k.slice(1)).textContent=vals.filter(v=>v===k).length);$("markUnmarked").textContent=vals.filter(v=>!v).length;}
-  $("attendanceDate").onchange=renderAttendance;
-  $("allPresent").onclick=()=>setAll("present"); $("allAbsent").onclick=()=>setAll("absent");
-  function setAll(v){$("attendanceRows").querySelectorAll("select").forEach(s=>s.value=v);updateMarkCounts();}
-  $("saveAttendance").onclick=()=>{
-    const d=$("attendanceDate").value;if(!d)return toast("Choose a date first.");
-    const marks=currentMarks(); if(Object.keys(marks).length===0)return toast("Mark at least one student.");
-    records[d]=marks;save();$("saveMessage").textContent="Saved successfully at "+new Date().toLocaleTimeString();renderDashboard();toast("Attendance saved for "+dateLabel(d)+".");
+  const monthNow = () => today().slice(0, 7);
+
+  const STORAGE = {
+    users: "smartAttendanceUsers",
+    students: "smartAttendanceStudents",
+    records: "smartAttendanceRecords",
+    theme: "smartAttendanceTheme",
+    active: "smartAttendanceActiveUser"
   };
 
-  function renderCalendar(){
-    const value=$("calendarMonth").value||monthNow(),[y,m]=value.split("-").map(Number),first=new Date(y,m-1,1),days=new Date(y,m,0).getDate(),offset=(first.getDay()+6)%7;
-    let html=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(x=>`<div class="calendar-day">${x}</div>`).join("");
-    for(let i=0;i<offset;i++)html+='<div></div>';
-    for(let day=1;day<=days;day++){const d=`${y}-${String(m).padStart(2,"0")}-${String(day).padStart(2,"0")}`,c=countDay(d),has=c.marked>0;html+=`<button class="calendar-date ${has?"has-record":""} ${selectedCalendarDate===d?"selected":""}" data-date="${d}">${day}${has?`<small>${c.present}/${c.marked} present</small>`:""}</button>`;}
-    $("calendarGrid").innerHTML=html;
-    $("calendarGrid").querySelectorAll("[data-date]").forEach(b=>b.onclick=()=>{selectedCalendarDate=b.dataset.date;const c=countDay(selectedCalendarDate);$("calendarDetail").textContent=c.marked?`${dateLabel(selectedCalendarDate)}: ${c.present} present, ${c.absent} absent, ${c.leave} on leave, ${Math.max(0,students.length-c.marked)} not marked.`:`${dateLabel(selectedCalendarDate)}: No attendance record.`;renderCalendar();});
-  }
-  $("calendarMonth").onchange=renderCalendar;
+  const load = (key, fallback) => {
+    try {
+      const value = localStorage.getItem(key);
+      return value ? JSON.parse(value) : fallback;
+    } catch {
+      return fallback;
+    }
+  };
 
-  function reportData(){
-    const from=$("reportFrom").value||"0000-00-00",to=$("reportTo").value||"9999-99-99",sid=$("reportStudent").value;
-    const dates=Object.keys(records).filter(d=>d>=from&&d<=to).sort();
-    const selected=students.filter(s=>sid==="all"||s.id===sid);
-    return {dates,rows:selected.map(s=>{let p=0,a=0,l=0;dates.forEach(d=>{const v=records[d]?.[s.id];if(v==="present")p++;if(v==="absent")a++;if(v==="leave")l++;});const denominator=p+a;return {...s,p,a,l,rate:denominator?Math.round(p/denominator*100):0};})};
+  const save = (key, value) => {
+    localStorage.setItem(key, JSON.stringify(value));
+  };
+
+  let users = load(STORAGE.users, []);
+  let students = load(STORAGE.students, []);
+  let records = load(STORAGE.records, {});
+  let currentUser = null;
+  let chart = null;
+  let attendanceDraft = {};
+  let selectedCalendarDate = today();
+
+  const escapeHTML = value =>
+    String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    })[char]);
+
+  const toast = message => {
+    const element = $("toast");
+    if (!element) return;
+
+    element.textContent = message;
+    element.classList.add("show");
+
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => {
+      element.classList.remove("show");
+    }, 3000);
+  };
+
+  const dateLabel = date => {
+    if (!date) return "";
+    return new Date(date + "T00:00:00").toLocaleDateString(
+      "en-IN",
+      { day: "numeric", month: "short", year: "numeric" }
+    );
+  };
+
+  const persistData = () => {
+    save(STORAGE.students, students);
+    save(STORAGE.records, records);
+  };
+
+  const isAdmin = () => currentUser?.role === "admin";
+  const isTeacher = () => currentUser?.role === "teacher";
+  const canManage = () => isAdmin() || isTeacher();
+
+  /* -------------------- PASSWORD HASH -------------------- */
+
+  async function hashPassword(password) {
+    // This is only a basic browser-side demo.
+    // It is NOT a replacement for secure server authentication.
+    if (!crypto?.subtle) {
+      throw new Error("Secure browser hashing is unavailable. Use HTTPS.");
+    }
+
+    const data = new TextEncoder().encode(password);
+    const hash = await crypto.subtle.digest("SHA-256", data);
+
+    return Array.from(new Uint8Array(hash))
+      .map(byte => byte.toString(16).padStart(2, "0"))
+      .join("");
   }
-  function renderReports(){
-    const old=$("reportStudent").value;
-    $("reportStudent").innerHTML='<option value="all">All students</option>'+[...students].sort((a,b)=>a.roll-b.roll).map(s=>`<option value="${s.id}">${s.roll} - ${esc(s.name)}</option>`).join("");
-    if([...$("reportStudent").options].some(o=>o.value===old))$("reportStudent").value=old;
-    const {dates,rows}=reportData(),p=rows.reduce((n,s)=>n+s.p,0),a=rows.reduce((n,s)=>n+s.a,0),l=rows.reduce((n,s)=>n+s.l,0),den=p+a;
-    $("reportSessions").textContent=dates.length;$("reportPresent").textContent=p;$("reportAbsent").textContent=a;$("reportRate").textContent=(den?Math.round(p/den*100):0)+"%";
-    $("reportRows").innerHTML=rows.length?rows.map(s=>`<tr><td>${s.roll}</td><td>${esc(s.name)}</td><td>${s.p}</td><td>${s.a}</td><td>${s.l}</td><td><b>${s.rate}%</b></td></tr>`).join(""):'<tr><td colspan="6" class="empty">No students to report.</td></tr>';
+
+  /* -------------------- AUTHENTICATION -------------------- */
+
+  function showAuth() {
+    $("authScreen")?.classList.remove("hidden");
+    $("appShell")?.classList.add("hidden");
   }
-  $("applyReport").onclick=renderReports; $("reportStudent").onchange=renderReports;
-  function exportRows(){
-    const {rows}=reportData();return rows.map(s=>({"Roll number":s.roll,"Student name":s.name,"Present":s.p,"Absent":s.a,"Leave":s.l,"Attendance %":s.rate}));
+
+  function showApp() {
+    $("authScreen")?.classList.add("hidden");
+    $("appShell")?.classList.remove("hidden");
   }
-  function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-  $("exportCsv").onclick=()=>{const rows=exportRows();if(!rows.length)return toast("No report data to export.");const headers=Object.keys(rows[0]);const csv=[headers.join(","),...rows.map(r=>headers.map(h=>`"${String(r[h]).replace(/"/g,'""')}"`).join(","))].join("\n");downloadBlob(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),"attendance-report.csv");};
-  $("exportExcel").onclick=()=>{const rows=exportRows();if(!rows.length)return toast("No report data to export.");if(!window.XLSX)return toast("Excel library needs internet. Use CSV instead.");const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),"Attendance");XLSX.writeFile(wb,"attendance-report.xlsx");};
-  $("exportPdf").onclick=()=>{const rows=exportRows();if(!rows.length)return toast("No report data to export.");if(!window.jspdf)return toast("PDF library needs internet. Use CSV instead.");const doc=new jspdf.jsPDF();doc.setFontSize(16);doc.text("Smart Attendance Report",14,18);doc.setFontSize(9);doc.text("Hutatma Rajguru Mahavidyalaya | Class 11th | Science | Division C",14,25);doc.autoTable({startY:32,head:[Object.keys(rows[0])],body:rows.map(r=>Object.values(r))});doc.save("attendance-report.pdf");};
-  function backupObject(){return {app:"Smart Attendance System",version:3,exportedAt:new Date().toISOString(),students,records};}
-  $("downloadBackup").onclick=()=>downloadBlob(new Blob([JSON.stringify(backupObject(),null,2)],{type:"application/json"}),"smart-attendance-backup.json");
-  $("restoreFile").onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(!Array.isArray(data.students)||!data.records||typeof data.records!=="object")throw Error("Invalid backup format");if(!confirm("Restore this backup? Current students and attendance will be replaced."))return;students=data.students;records=data.records;save();renderDashboard();toast("Backup restored.");}catch(err){toast("Could not restore: invalid backup file.");}e.target.value="";};
-  $("clearData").onclick=()=>{if(!confirm("Delete ALL students and attendance records from this browser? This cannot be undone."))return;students=[];records={};save();renderDashboard();toast("All app data cleared.");};
-  function toggleTheme(){document.body.classList.toggle("dark");localStorage.setItem("smartAttendanceTheme",document.body.classList.contains("dark")?"dark":"light");$("themeBtn").textContent=document.body.classList.contains("dark")?"☀":"☾";}
-  if(localStorage.getItem("smartAttendanceTheme")==="dark"){document.body.classList.add("dark");$("themeBtn").textContent="☀";}
-  $("themeBtn").onclick=toggleTheme;$("settingsTheme").onclick=toggleTheme;
-  renderDashboard();renderStudents();
-  if("serviceWorker" in navigator && location.protocol!=="file:"){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));}
+
+  function authTab(mode) {
+    const login = mode === "login";
+
+    $("loginForm")?.classList.toggle("hidden", !login);
+    $("signupForm")?.classList.toggle("hidden", login);
+
+    $("loginTab")?.classList.toggle("active", login);
+    $("signupTab")?.classList.toggle("active", !login);
+
+    $("authTitle").textContent = login
+      ? "Welcome Back!"
+      : "Create Your Account";
+
+    $("authSubtitle").textContent = login
+      ? "Login to access your attendance dashboard."
+      : "Register to start using Smart Attendance.";
+  }
+
+  $("loginTab")?.addEventListener("click", () => authTab("login"));
+  $("signupTab")?.addEventListener("click", () => authTab("signup"));
+
+  $("signupForm")?.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const name = $("signupName").value.trim();
+    const username = $("signupUsername").value.trim().toLowerCase();
+    const password = $("signupPassword").value;
+    const confirm = $("signupConfirmPassword").value;
+    const requestedRole = $("signupRole").value;
+
+    const message = $("signupMessage");
+    message.textContent = "";
+
+    if (name.length < 2) {
+      message.textContent = "Please enter your full name.";
+      return;
+    }
+
+    if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) {
+      message.textContent =
+        "Username must be 3–30 characters and use letters, numbers, dots, _ or -.";
+      return;
+    }
+
+    if (password.length < 6) {
+      message.textContent = "Password must contain at least 6 characters.";
+      return;
+    }
+
+    if (password !== confirm) {
+      message.textContent = "Passwords do not match.";
+      return;
+    }
+
+    if (users.some(user => user.username === username)) {
+      message.textContent = "This username is already registered.";
+      return;
+    }
+
+    try {
+      const role = users.length === 0
+        ? "admin"
+        : requestedRole;
+
+      const user = {
+        id: crypto.randomUUID(),
+        name,
+        username,
+        passwordHash: await hashPassword(password),
+        role,
+        createdAt: new Date().toISOString()
+      };
+
+      users.push(user);
+      save(STORAGE.users, users);
+
+      $("signupForm").reset();
+
+      $("loginUsername").value = username;
+      $("loginMessage").textContent =
+        role === "admin"
+          ? "First account created as Admin. Please log in."
+          : "Account created successfully. Please log in.";
+
+      authTab("login");
+      toast("Account created successfully!");
+
+    } catch (error) {
+      message.textContent = error.message || "Unable to create account.";
+    }
+  });
+
+  $("loginForm")?.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const username = $("loginUsername").value.trim().toLowerCase();
+    const password = $("loginPassword").value;
+    const message = $("loginMessage");
+
+    message.textContent = "";
+
+    try {
+      const passwordHash = await hashPassword(password);
+
+      const user = users.find(item =>
+        item.username === username &&
+        item.passwordHash === passwordHash
+      );
+
+      if (!user) {
+        message.textContent = "Incorrect username or password.";
+        return;
+      }
+
+      currentUser = user;
+
+      const session = JSON.stringify({ id: user.id });
+
+      if ($("rememberLogin").checked) {
+        localStorage.setItem(STORAGE.active, session);
+        sessionStorage.removeItem(STORAGE.active);
+      } else {
+        sessionStorage.setItem(STORAGE.active, session);
+        localStorage.removeItem(STORAGE.active);
+      }
+
+      startApplication();
+
+    } catch (error) {
+      message.textContent = error.message || "Login failed.";
+    }
+  });
+
+  function logout() {
+    currentUser = null;
+
+    localStorage.removeItem(STORAGE.active);
+    sessionStorage.removeItem(STORAGE.active);
+
+    $("loginForm")?.reset();
+    $("signupForm")?.reset();
+
+    showAuth();
+    authTab("login");
+
+    toast("You have logged out.");
+  }
+
+  $("logoutBtn")?.addEventListener("click", logout);
+  $("profileLogoutBtn")?.addEventListener("click", logout);
+
+  function restoreSession() {
+    const saved =
+      sessionStorage.getItem(STORAGE.active) ||
+      localStorage.getItem(STORAGE.active);
+
+    if (!saved) return false;
+
+    try {
+      const session = JSON.parse(saved);
+      currentUser = users.find(user => user.id === session.id) || null;
+      return !!currentUser;
+    } catch {
+      return false;
+    }
+  }
+
+  /* -------------------- USER PROFILE -------------------- */
+
+  function updateProfile() {
+    if (!currentUser) return;
+
+    const name = currentUser.name;
+    const role = currentUser.role;
+
+    $("headerUserName").textContent = name;
+    $("headerUserRole").textContent = role.toUpperCase();
+    $("headerAvatar").textContent = name.charAt(0).toUpperCase();
+
+    $("welcomeUserName").textContent = name;
+
+    $("profileAvatar").textContent = name.charAt(0).toUpperCase();
+    $("profileName").textContent = name;
+    $("profileUsername").textContent = "@" + currentUser.username;
+
+    $("profileFullName").textContent = name;
+    $("profileUsernameValue").textContent = currentUser.username;
+    $("profileRole").textContent = role.toUpperCase();
+    $("profileRoleValue").textContent = role.toUpperCase();
+  }
+
+  /* -------------------- ROLE PERMISSIONS -------------------- */
+
+  function applyPermissions() {
+    document.querySelectorAll("[data-role]").forEach(element => {
+      const allowed = element.dataset.role.split(",").map(x => x.trim());
+      element.classList.toggle("hidden", !allowed.includes(currentUser.role));
+    });
+
+    document.querySelectorAll("[data-go]").forEach(element => {
+      const target = element.dataset.go;
+
+      if (!canManage() &&
+          ["students", "attendance", "backup"].includes(target)) {
+        element.classList.add("hidden");
+      } else {
+        element.classList.remove("hidden");
+      }
+    });
+
+    if (!canManage()) {
+      showView("dashboard");
+    }
+  }
+
+  /* -------------------- NAVIGATION -------------------- */
+
+  const viewNames = {
+    dashboard: "Dashboard",
+    students: "Students",
+    attendance: "Take Attendance",
+    calendar: "Attendance Calendar",
+    reports: "Reports & Analytics",
+    backup: "Backup & Settings",
+    profile: "My Profile"
+  };
+
+  function showView(name) {
+    if (!viewNames[name]) return;
+
+    if (!canManage() &&
+        ["students", "attendance", "backup"].includes(name)) {
+      toast("You do not have permission to open this section.");
+      return;
+    }
+
+    document.querySelectorAll(".view").forEach(view => {
+      view.classList.remove("active");
+    });
+
+    $(name + "View")?.classList.add("active");
+
+    document.querySelectorAll("[data-view]").forEach(button => {
+      button.classList.toggle(
+        "active",
+        button.dataset.view === name
+      );
+    });
+
+    $("pageTitle").textContent = viewNames[name];
+
+    if (name === "dashboard") renderDashboard();
+    if (name === "students") renderStudents();
+    if (name === "attendance") renderAttendance();
+    if (name === "calendar") renderCalendar();
+    if (name === "reports") renderReports();
+    if (name === "profile") updateProfile();
+
+    $("sidebar")?.classList.remove("open");
+  }
+
+  document.querySelectorAll("[data-view]").forEach(button => {
+    button.addEventListener("click", () => {
+      showView(button.dataset.view);
+    });
+  });
+
+  document.querySelectorAll("[data-go]").forEach(button => {
+    button.addEventListener("click", () => {
+      showView(button.dataset.go);
+    });
+  });
+
+  $("userProfileBtn")?.addEventListener("click", () => {
+    showView("profile");
+  });
+
+  $("menuBtn")?.addEventListener("click", () => {
+    $("sidebar")?.classList.toggle("open");
+  });
+
+  /* -------------------- STUDENT MANAGEMENT -------------------- */
+
+  function renderStudents() {
+    const query = $("studentSearch").value.toLowerCase();
+
+    const filtered = students.filter(student =>
+      String(student.roll).includes(query) ||
+      student.name.toLowerCase().includes(query)
+    );
+
+    $("studentCount").textContent = students.length;
+
+    $("studentsRows").innerHTML = filtered.length
+      ? filtered.map(student => `
+        <tr>
+          <td>${escapeHTML(student.roll)}</td>
+          <td>${escapeHTML(student.name)}</td>
+          <td>${escapeHTML(student.parent || "-")}</td>
+          <td>${escapeHTML(student.contact || "-")}</td>
+          <td>
+            <button class="action-btn" data-edit="${student.id}">
+              Edit
+            </button>
+            <button class="action-btn danger" data-delete="${student.id}">
+              Delete
+            </button>
+          </td>
+        </tr>
+      `).join("")
+      : `<tr><td colspan="5" class="empty">No students found.</td></tr>`;
+
+    renderReportStudentOptions();
+  }
+
+  $("studentSearch")?.addEventListener("input", renderStudents);
+
+  function openStudentForm(student = null) {
+    $("studentFormPanel").classList.remove("hidden");
+
+    $("studentFormTitle").textContent = student
+      ? "Edit Student"
+      : "Add New Student";
+
+    $("editStudentId").value = student?.id || "";
+    $("rollInput").value = student?.roll || "";
+    $("nameInput").value = student?.name || "";
+    $("parentInput").value = student?.parent || "";
+    $("contactInput").value = student?.contact || "";
+  }
+
+  function closeStudentForm() {
+    $("studentForm").reset();
+    $("editStudentId").value = "";
+    $("studentFormPanel").classList.add("hidden");
+  }
+
+  $("showStudentForm")?.addEventListener("click", () => {
+    openStudentForm();
+  });
+
+  $("closeStudentForm")?.addEventListener("click", closeStudentForm);
+  $("cancelStudent")?.addEventListener("click", closeStudentForm);
+
+  $("studentForm")?.addEventListener("submit", event => {
+    event.preventDefault();
+
+    if (!canManage()) return;
+
+    const id = $("editStudentId").value;
+    const roll = Number($("rollInput").value);
+    const name = $("nameInput").value.trim();
+
+    if (!Number.isInteger(roll) || roll < 1 || !name) {
+      toast("Enter a valid roll number and name.");
+      return;
+    }
+
+    const duplicate = students.find(student =>
+      Number(student.roll) === roll && student.id !== id
+    );
+
+    if (duplicate) {
+      toast("This roll number already exists.");
+      return;
+    }
+
+    const studentData = {
+      id: id || crypto.randomUUID(),
+      roll,
+      name,
+      parent: $("parentInput").value.trim(),
+      contact: $("contactInput").value.trim()
+    };
+
+    if (id) {
+      students = students.map(student =>
+        student.id === id ? studentData : student
+      );
+      toast("Student updated successfully.");
+    } else {
+      students.push(studentData);
+      toast("Student added successfully.");
+    }
+
+    students.sort((a, b) => a.roll - b.roll);
+    persistData();
+    closeStudentForm();
+    renderStudents();
+    renderDashboard();
+  });
+
+  $("studentsRows")?.addEventListener("click", event => {
+    const editId = event.target.dataset.edit;
+    const deleteId = event.target.dataset.delete;
+
+    if (editId) {
+      const student = students.find(item => item.id === editId);
+      if (student) openStudentForm(student);
+    }
+
+    if (deleteId) {
+      const student = students.find(item => item.id === deleteId);
+      if (!student) return;
+
+      if (!confirm(`Delete ${student.name}? Their saved attendance entries will also be removed.`)) {
+        return;
+      }
+
+      students = students.filter(item => item.id !== deleteId);
+
+      Object.keys(records).forEach(date => {
+        delete records[date][deleteId];
+      });
+
+      persistData();
+      renderStudents();
+      renderDashboard();
+      toast("Student deleted.");
+    }
+  });
+
+  /* -------------------- ATTENDANCE -------------------- */
+
+  function getDay(date) {
+    return records[date] || {};
+  }
+
+  function countDay(date) {
+    const day = getDay(date);
+    const values = students.map(student => day[student.id] || "unmarked");
+
+    return {
+      present: values.filter(x => x === "present").length,
+      absent: values.filter(x => x === "absent").length,
+      leave: values.filter(x => x === "leave").length,
+      unmarked: values.filter(x => x === "unmarked").length
+    };
+  }
+
+  function renderAttendance() {
+    const date = $("attendanceDate").value || today();
+    $("attendanceDate").value = date;
+
+    const saved = getDay(date);
+    attendanceDraft = {};
+
+    students.forEach(student => {
+      attendanceDraft[student.id] =
+        saved[student.id] || "unmarked";
+    });
+
+    renderAttendanceRows();
+  }
+
+  function renderAttendanceRows() {
+    const rows = $("attendanceRows");
+
+    if (!students.length) {
+      rows.innerHTML =
+        `<tr><td colspan="5" class="empty">Add students before taking attendance.</td></tr>`;
+      updateAttendanceSummary();
+      return;
+    }
+
+    rows.innerHTML = students.map(student => {
+      const status = attendanceDraft[student.id] || "unmarked";
+
+      return `
+        <tr>
+          <td>${escapeHTML(student.roll)}</td>
+          <td>${escapeHTML(student.name)}</td>
+          <td colspan="3">
+            <select class="status-select"
+              data-status="${student.id}"
+              aria-label="Attendance for ${escapeHTML(student.name)}">
+              <option value="unmarked" ${status === "unmarked" ? "selected" : ""}>Not Marked</option>
+              <option value="present" ${status === "present" ? "selected" : ""}>Present</option>
+              <option value="absent" ${status === "absent" ? "selected" : ""}>Absent</option>
+              <option value="leave" ${status === "leave" ? "selected" : ""}>Leave</option>
+            </select>
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+    updateAttendanceSummary();
+  }
+
+  function updateAttendanceSummary() {
+    const values = Object.values(attendanceDraft);
+
+    $("markPresent").textContent =
+      values.filter(x => x === "present").length;
+
+    $("markAbsent").textContent =
+      values.filter(x => x === "absent").length;
+
+    $("markLeave").textContent =
+      values.filter(x => x === "leave").length;
+
+    $("markUnmarked").textContent =
+      values.filter(x => x === "unmarked").length;
+  }
+
+  $("attendanceRows")?.addEventListener("change", event => {
+    const id = event.target.dataset.status;
+    if (!id) return;
+
+    attendanceDraft[id] = event.target.value;
+    updateAttendanceSummary();
+  });
+
+  function setAllAttendance(status) {
+    students.forEach(student => {
+      attendanceDraft[student.id] = status;
+    });
+
+    renderAttendanceRows();
+  }
+
+  $("allPresent")?.addEventListener("click", () => {
+    setAllAttendance("present");
+  });
+
+  $("allAbsent")?.addEventListener("click", () => {
+    setAllAttendance("absent");
+  });
+
+  $("attendanceDate")?.addEventListener("change", renderAttendance);
+
+  $("saveAttendance")?.addEventListener("click", () => {
+    if (!canManage()) return;
+
+    const date = $("attendanceDate").value;
+
+    if (!date || date > today()) {
+      toast("Choose a valid date.");
+      return;
+    }
+
+    if (!students.length) {
+      toast("Add students first.");
+      return;
+    }
+
+    records[date] = { ...attendanceDraft };
+    persistData();
+
+    $("saveMessage").textContent =
+      "Attendance saved successfully for " + dateLabel(date);
+
+    toast("Attendance saved successfully.");
+
+    renderDashboard();
+    renderCalendar();
+  });
+
+  /* -------------------- DASHBOARD -------------------- */
+
+  function renderDashboard() {
+    const date = today();
+    const counts = countDay(date);
+    const marked = counts.present + counts.absent + counts.leave;
+    const rate = marked
+      ? Math.round(counts.present / marked * 100)
+      : 0;
+
+    $("todayLabel").textContent = dateLabel(date);
+    $("chartDate").textContent = dateLabel(date);
+
+    $("totalStudents").textContent = students.length;
+    $("presentToday").textContent = counts.present;
+    $("absentToday").textContent = counts.absent;
+    $("rateToday").textContent = rate + "%";
+    $("presentSub").textContent = counts.leave + " on leave";
+
+    $("chartEmpty").style.display = marked ? "none" : "grid";
+
+    renderChart(counts);
+    renderRecentRows();
+  }
+
+  function renderChart(counts) {
+    const canvas = $("overviewChart");
+    if (!canvas || !window.Chart) return;
+
+    if (chart) chart.destroy();
+
+    chart = new Chart(canvas, {
+      type: "doughnut",
+      data: {
+        labels: ["Present", "Absent", "Leave", "Unmarked"],
+        datasets: [{
+          data: [
+            counts.present,
+            counts.absent,
+            counts.leave,
+            counts.unmarked
+          ],
+          backgroundColor: ["#16a34a", "#ef4444", "#f59e0b", "#94a3b8"],
+          borderWidth: 0
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: "bottom" }
+        }
+      }
+    });
+  }
+
+  function renderRecentRows() {
+    const dates = Object.keys(records).sort().reverse().slice(0, 7);
+
+    $("recentRows").innerHTML = dates.length
+      ? dates.map(date => {
+        const c = countDay(date);
+        return `
+          <tr>
+            <td>${dateLabel(date)}</td>
+            <td>${c.present}</td>
+            <td>${c.absent}</td>
+            <td>${c.leave}</td>
+            <td>${c.unmarked}</td>
+          </tr>
+        `;
+      }).join("")
+      : `<tr><td colspan="5" class="empty">No attendance saved yet.</td></tr>`;
+  }
+
+  /* -------------------- CALENDAR -------------------- */
+
+  $("calendarMonth").value = monthNow();
+
+  $("calendarMonth")?.addEventListener("change", renderCalendar);
+
+  function renderCalendar() {
+    const month = $("calendarMonth").value || monthNow();
+    const [year, monthNumber] = month.split("-").map(Number);
+
+    const firstDay = new Date(year, monthNumber - 1, 1).getDay();
+    const days = new Date(year, monthNumber, 0).getDate();
+
+    const headings = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+    let html = headings.map(day =>
+      `<div class="calendar-heading">${day}</div>`
+    ).join("");
+
+    for (let i = 0; i < firstDay; i++) {
+      html += `<div class="calendar-day empty-day"></div>`;
+    }
+
+    for (let day = 1; day <= days; day++) {
+      const date =
+        `${year}-${String(monthNumber).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+
+      const hasRecord = !!records[date];
+
+      html += `
+        <button type="button"
+          class="calendar-day ${hasRecord ? "has-record" : ""} ${date === selectedCalendarDate ? "selected" : ""}"
+          data-calendar-date="${date}">
+          <span class="calendar-date">${day}</span>
+          ${hasRecord ? '<i class="legend-dot present-dot"></i>' : ""}
+        </button>
+      `;
+    }
+
+    $("calendarGrid").innerHTML = html;
+    showCalendarDetail(selectedCalendarDate);
+  }
+
+  $("calendarGrid")?.addEventListener("click", event => {
+    const button = event.target.closest("[data-calendar-date]");
+    if (!button) return;
+
+    selectedCalendarDate = button.dataset.calendarDate;
+    renderCalendar();
+  });
+
+  function showCalendarDetail(date) {
+    const day = getDay(date);
+    const hasRecord = Object.keys(day).length > 0;
+
+    if (!hasRecord) {
+      $("calendarDetail").textContent =
+        `${dateLabel(date)}: No attendance record saved.`;
+      return;
+    }
+
+    const c = countDay(date);
+
+    $("calendarDetail").textContent =
+      `${dateLabel(date)} — Present: ${c.present}, Absent: ${c.absent}, Leave: ${c.leave}, Unmarked: ${c.unmarked}`;
+  }
+
+  /* -------------------- REPORTS -------------------- */
+
+  function renderReportStudentOptions() {
+    const select = $("reportStudent");
+    if (!select) return;
+
+    const current = select.value || "all";
+
+    select.innerHTML =
+      `<option value="all">All Students</option>` +
+      students.map(student =>
+        `<option value="${student.id}">${escapeHTML(student.roll)} - ${escapeHTML(student.name)}</option>`
+      ).join("");
+
+    select.value = students.some(s => s.id === current)
+      ? current
+      : "all";
+  }
+
+  function getReportData() {
+    const from = $("reportFrom").value || "0000-01-01";
+    const to = $("reportTo").value || "9999-12-31";
+    const selected = $("reportStudent").value || "all";
+
+    const dates = Object.keys(records)
+      .filter(date => date >= from && date <= to)
+      .sort();
+
+    const selectedStudents = selected === "all"
+      ? students
+      : students.filter(student => student.id === selected);
+
+    return selectedStudents.map(student => {
+      let present = 0;
+      let absent = 0;
+      let leave = 0;
+
+      dates.forEach(date => {
+        const status = records[date]?.[student.id];
+
+        if (status === "present") present++;
+        if (status === "absent") absent++;
+        if (status === "leave") leave++;
+      });
+
+      const marked = present + absent + leave;
+
+      return {
+        roll: student.roll,
+        name: student.name,
+        present,
+        absent,
+        leave,
+        marked,
+        rate: marked ? Math.round(present / marked * 100) : 0
+      };
+    });
+  }
+
+  function renderReports() {
+    const data = getReportData();
+
+    const sessions = Object.keys(records).filter(date => {
+      const from = $("reportFrom").value || "0000-01-01";
+      const to = $("reportTo").value || "9999-12-31";
+      return date >= from && date <= to;
+    });
+
+    const totals = data.reduce((sum, item) => {
+      sum.present += item.present;
+      sum.absent += item.absent;
+      sum.leave += item.leave;
+      return sum;
+    }, { present: 0, absent: 0, leave: 0 });
+
+    const marked = totals.present + totals.absent + totals.leave;
+    const rate = marked
+      ? Math.round(totals.present / marked * 100)
+      : 0;
+
+    $("reportSessions").textContent = sessions.length;
+    $("reportPresent").textContent = totals.present;
+    $("reportAbsent").textContent = totals.absent;
+    $("reportRate").textContent = rate + "%";
+
+    $("reportRows").innerHTML = data.length
+      ? data.map(item => `
+        <tr>
+          <td>${escapeHTML(item.roll)}</td>
+          <td>${escapeHTML(item.name)}</td>
+          <td>${item.present}</td>
+          <td>${item.absent}</td>
+          <td>${item.leave}</td>
+          <td>${item.rate}%</td>
+        </tr>
+      `).join("")
+      : `<tr><td colspan="6" class="empty">No report data available.</td></tr>`;
+  }
+
+  $("applyReport")?.addEventListener("click", renderReports);
+
+  function renderReportStudentOptionsAndRows() {
+    renderReportStudentOptions();
+    renderReports();
+  }
+
+  /* -------------------- EXPORT CSV -------------------- */
+
+  function exportCSV() {
+    const data = getReportData();
+
+    const rows = [
+      ["Roll", "Student", "Present", "Absent", "Leave", "Attendance %"],
+      ...data.map(item => [
+        item.roll, item.name, item.present,
+        item.absent, item.leave, item.rate + "%"
+      ])
+    ];
+
+    const csv = rows.map(row =>
+      row.map(value =>
+        `"${String(value).replace(/"/g, '""')}"`
+      ).join(",")
+    ).join("\n");
+
+    downloadFile(
+      "\uFEFF" + csv,
+      "attendance-report.csv",
+      "text/csv;charset=utf-8"
+    );
+  }
+
+  $("exportCsv")?.addEventListener("click", exportCSV);
+
+  /* -------------------- EXPORT EXCEL -------------------- */
+
+  $("exportExcel")?.addEventListener("click", () => {
+    const data = getReportData();
+
+    if (!window.XLSX) {
+      toast("Excel library is not available. Check your internet connection.");
+      return;
+    }
+
+    const worksheet = XLSX.utils.json_to_sheet(data.map(item => ({
+      Roll: item.roll,
+      Student: item.name,
+      Present: item.present,
+      Absent: item.absent,
+      Leave: item.leave,
+      "Attendance %": item.rate + "%"
+    })));
+
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Attendance");
+    XLSX.writeFile(workbook, "attendance-report.xlsx");
+
+    toast("Excel report downloaded.");
+  });
+
+  /* -------------------- EXPORT PDF -------------------- */
+
+  $("exportPdf")?.addEventListener("click", () => {
+    const data = getReportData();
+
+    if (!window.jspdf?.jsPDF) {
+      toast("PDF library is not available. Check your internet connection.");
+      return;
+    }
+
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF();
+
+    pdf.setFontSize(16);
+    pdf.text("Smart Attendance System", 14, 18);
+
+    pdf.setFontSize(10);
+    pdf.text("Hutatma Rajguru Mahavidyalaya", 14, 25);
+    pdf.text("11th Standard | Science | Division C", 14, 31);
+
+    pdf.autoTable({
+      startY: 38,
+      head: [[
+        "Roll", "Student", "Present",
+        "Absent", "Leave", "Attendance %"
+      ]],
+      body: data.map(item => [
+        item.roll, item.name, item.present,
+        item.absent, item.leave, item.rate + "%"
+      ])
+    });
+
+    pdf.save("attendance-report.pdf");
+    toast("PDF report downloaded.");
+  });
+
+  /* -------------------- FILE DOWNLOAD -------------------- */
+
+  function downloadFile(content, filename, type) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = filename;
+    link.click();
+
+    URL.revokeObjectURL(url);
+  }
+
+  /* -------------------- BACKUP -------------------- */
+
+  $("downloadBackup")?.addEventListener("click", () => {
+    if (!isAdmin()) {
+      toast("Only Admin can create backups.");
+      return;
+    }
+
+    const backup = {
+      app: "Smart Attendance System",
+      version: "4.0",
+      createdAt: new Date().toISOString(),
+      students,
+      records
+    };
+
+    downloadFile(
+      JSON.stringify(backup, null, 2),
+      "smart-attendance-backup.json",
+      "application/json"
+    );
+
+    toast("Backup downloaded.");
+  });
+
+  $("restoreFile")?.addEventListener("change", async event => {
+    if (!isAdmin()) {
+      toast("Only Admin can restore backups.");
+      event.target.value = "";
+      return;
+    }
+
+    const file = event.target.files[0];
+    if (!file) return;
+
+    try {
+      const backup = JSON.parse(await file.text());
+
+      if (!Array.isArray(backup.students) ||
+          !backup.records ||
+          typeof backup.records !== "object" ||
+          Array.isArray(backup.records)) {
+        throw new Error("Invalid backup file.");
+      }
+
+      const validStudents = backup.students.every(student =>
+        student &&
+        typeof student.id === "string" &&
+        Number.isFinite(Number(student.roll)) &&
+        typeof student.name === "string"
+      );
+
+      if (!validStudents) {
+        throw new Error("Student data is invalid.");
+      }
+
+      if (!confirm("Restore this backup? Current student and attendance data will be replaced.")) {
+        event.target.value = "";
+        return;
+      }
+
+      students = backup.students;
+      records = backup.records;
+
+      persistData();
+      renderDashboard();
+      renderStudents();
+      renderAttendance();
+      renderReports();
+
+      toast("Backup restored successfully.");
+
+    } catch (error) {
+      toast(error.message || "Unable to restore backup.");
+    }
+
+    event.target.value = "";
+  });
+
+  /* -------------------- CLEAR DATA -------------------- */
+
+  $("clearData")?.addEventListener("click", () => {
+    if (!isAdmin()) {
+      toast("Only Admin can clear app data.");
+      return;
+    }
+
+    if (!confirm("Delete all students and attendance records? This cannot be undone.")) {
+      return;
+    }
+
+    students = [];
+    records = {};
+
+    persistData();
+
+    renderDashboard();
+    renderStudents();
+    renderAttendance();
+    renderCalendar();
+    renderReports();
+
+    toast("Student and attendance data cleared.");
+  });
+
+  /* -------------------- THEME -------------------- */
+
+  function applyTheme(theme) {
+    document.body.classList.toggle("dark", theme === "dark");
+    localStorage.setItem(STORAGE.theme, theme);
+
+    const icon = theme === "dark" ? "☀" : "☾";
+    $("themeBtn").textContent = icon;
+  }
+
+  function toggleTheme() {
+    const isDark = document.body.classList.contains("dark");
+    applyTheme(isDark ? "light" : "dark");
+  }
+
+  $("themeBtn")?.addEventListener("click", toggleTheme);
+  $("settingsTheme")?.addEventListener("click", toggleTheme);
+
+  /* -------------------- APPLICATION START -------------------- */
+
+  function startApplication() {
+    showApp();
+
+    updateProfile();
+    applyPermissions();
+
+    $("attendanceDate").value = today();
+    $("calendarMonth").value = monthNow();
+
+    renderDashboard();
+    renderStudents();
+    renderAttendance();
+    renderCalendar();
+    renderReportStudentOptionsAndRows();
+
+    showView("dashboard");
+  }
+
+  /* -------------------- INITIALIZATION -------------------- */
+
+  function initialize() {
+    applyTheme(load(STORAGE.theme, "light"));
+
+    if (restoreSession()) {
+      startApplication();
+    } else {
+      showAuth();
+      authTab("login");
+    }
+  }
+
+  initialize();
+
 })();
